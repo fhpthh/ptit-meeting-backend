@@ -1,6 +1,7 @@
 
 package org.ptit.meeting.modules.auth.security;
 
+import jakarta.servlet.DispatcherType;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +36,7 @@ public class SecurityConfig {
       "/api/v1/auth/refresh",
       "/api/v1/auth/logout",
       "/api/v1/integrations/livekit/webhook",
+      "/api/v1/integrations/zalo/webhook",
       "/internal/v1/ai-realtime/final-captions",
       "/error",
       "/swagger-ui.html",
@@ -59,6 +61,7 @@ public class SecurityConfig {
             .accessDeniedHandler(accessDeniedHandler)
         )
         .authorizeHttpRequests(auth -> auth
+            .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
             .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
             .requestMatchers("/api/v1/admin/students", "/api/v1/admin/students/**",
                 "/api/v1/admin/student-structure", "/api/v1/admin/student-structure/**")
