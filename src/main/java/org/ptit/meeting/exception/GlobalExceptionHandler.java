@@ -16,6 +16,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
@@ -79,6 +80,12 @@ public class GlobalExceptionHandler {
   public ResponseEntity<BaseResponse<Void>> handleIllegalArgument(IllegalArgumentException exception) {
     logException(exception);
     return invalidInputResponse(ErrorConstants.INVALID_INPUT);
+  }
+
+  @ExceptionHandler(AsyncRequestNotUsableException.class)
+  public void handleAsyncRequestNotUsable(AsyncRequestNotUsableException exception) {
+    // Client SSE đã ngắt kết nối (đóng tab/chuyển trang) -> bỏ qua, không ghi response JSON.
+    log.debug("Async/SSE client disconnected: {}", exception.getMessage());
   }
 
   @ExceptionHandler(Exception.class)
