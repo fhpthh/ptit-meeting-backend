@@ -14,15 +14,20 @@ import org.ptit.meeting.modules.notification.dto.response.MarkAllReadResponse;
 import org.ptit.meeting.modules.notification.dto.response.NotificationPreferenceResponse;
 import org.ptit.meeting.modules.notification.dto.response.UnreadCountResponse;
 import org.ptit.meeting.modules.notification.dto.response.UserNotificationResponse;
+import org.ptit.meeting.modules.notification.dto.response.ZaloLinkCodeResponse;
+import org.ptit.meeting.modules.notification.dto.response.ZaloLinkStatusResponse;
 import org.ptit.meeting.modules.notification.service.NotificationInboxService;
 import org.ptit.meeting.modules.notification.service.NotificationPreferenceService;
 import org.ptit.meeting.modules.notification.service.NotificationRealtimeService;
+import org.ptit.meeting.modules.notification.service.ZaloLinkService;
 import org.ptit.meeting.utils.MessageUtil;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,10 +42,12 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class NotificationController {
 
   private static final String MSG_READ_SUCCESS = "notification.read.success";
+  private static final String MSG_ZALO_UNLINK_SUCCESS = "notification.zalo.unlink.success";
 
   private final NotificationInboxService inboxService;
   private final NotificationPreferenceService preferenceService;
   private final NotificationRealtimeService realtimeService;
+  private final ZaloLinkService zaloLinkService;
   private final MessageUtil messageUtil;
 
   @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -109,5 +116,30 @@ public class NotificationController {
     return BaseResponse.success(
         preferenceService.updatePreferences(currentUser.getUserId(), request)
     );
+  }
+
+  @GetMapping("/zalo/status")
+  @Operation(summary = "Get current user's Zalo Bot link status")
+  public BaseResponse<ZaloLinkStatusResponse> getZaloLinkStatus(
+      @AuthenticationPrincipal CustomUserDetails currentUser
+  ) {
+    return BaseResponse.success(zaloLinkService.getLinkStatus(currentUser.getUserId()));
+  }
+
+  @PostMapping("/zalo/link-code")
+  @Operation(summary = "Generate one-time OTP command to link Zalo Bot")
+  public BaseResponse<ZaloLinkCodeResponse> generateZaloLinkCode(
+      @AuthenticationPrincipal CustomUserDetails currentUser
+  ) {
+    return BaseResponse.success(zaloLinkService.generateLinkCode(currentUser.getUserId()));
+  }
+
+  @DeleteMapping("/zalo/unlink")
+  @Operation(summary = "Unlink current user's Zalo Bot account")
+  public BaseResponse<Void> unlinkZalo(
+      @AuthenticationPrincipal CustomUserDetails currentUser
+  ) {
+    zaloLinkService.unlinkByUser(currentUser.getUserId());
+    return BaseResponse.success(messageUtil.getMessage(MSG_ZALO_UNLINK_SUCCESS));
   }
 }
