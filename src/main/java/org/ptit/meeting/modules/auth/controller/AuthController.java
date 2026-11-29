@@ -13,6 +13,7 @@ import org.ptit.meeting.common.wrapper.BaseResponse;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.auth.constant.AuthErrorConstants;
 import org.ptit.meeting.modules.auth.dto.request.ChangePasswordFirstTimeRequest;
+import org.ptit.meeting.modules.auth.dto.request.ChangePasswordRequest;
 import org.ptit.meeting.modules.auth.dto.request.LoginRequest;
 import org.ptit.meeting.modules.auth.dto.request.LogoutRequest;
 import org.ptit.meeting.modules.auth.dto.request.OutlookLoginRequest;
@@ -97,6 +98,28 @@ public class AuthController {
     return BaseResponse.success(
         messageService.getMessage(MessageKeyConstant.AUTH_CHANGE_PASSWORD_SUCCESS),
         response
+    );
+  }
+
+  /**
+   * Đổi mật khẩu chủ động cho người dùng đã đăng nhập.
+   */
+  @PostMapping("/change-password")
+  public BaseResponse<Void> changePassword(
+      @AuthenticationPrincipal CustomUserDetails userDetails,
+      @Valid @RequestBody ChangePasswordRequest request
+  ) {
+    log.info("(changePassword) userDetails: {}", userDetails != null ? userDetails.getUserId() : null);
+
+    if (userDetails == null) {
+      throw new BusinessException(StatusCode.AUTHENTICATION_FAILED, AuthErrorConstants.UNAUTHORIZED);
+    }
+
+    authFacade.changePassword(userDetails.getUserId(), request);
+
+    return BaseResponse.success(
+        messageService.getMessage(MessageKeyConstant.AUTH_CHANGE_PASSWORD_SUCCESS),
+        null
     );
   }
 

@@ -11,6 +11,9 @@ public final class AuthErrorConstants {
   public static final String TOKEN_EXPIRED = "auth.token_expired";
   public static final String TOKEN_COMPROMISED = "auth.token_compromised";
   public static final String MUST_CHANGE_PASSWORD = "auth.must_change_password";
+  public static final String OLD_PASSWORD_INCORRECT = "auth.old_password_incorrect";
+  public static final String PASSWORD_CONFIRM_MISMATCH = "auth.password_confirm_mismatch";
+  public static final String NEW_PASSWORD_SAME_AS_OLD = "auth.new_password_same_as_old";
   public static final String SHORT_CODE_NOT_ALLOWED = "auth.short_code_not_allowed";
   public static final String STUDENT_NOT_FOUND = "error.student-admin.not-found";
   public static final String STUDENT_EMAIL_EXISTS = "error.student-admin.email-exists";

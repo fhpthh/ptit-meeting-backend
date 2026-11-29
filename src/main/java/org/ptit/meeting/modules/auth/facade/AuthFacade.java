@@ -2,6 +2,7 @@
 package org.ptit.meeting.modules.auth.facade;
 
 import org.ptit.meeting.modules.auth.dto.request.ChangePasswordFirstTimeRequest;
+import org.ptit.meeting.modules.auth.dto.request.ChangePasswordRequest;
 import org.ptit.meeting.modules.auth.dto.request.LoginRequest;
 import org.ptit.meeting.modules.auth.dto.request.OutlookLoginRequest;
 import org.ptit.meeting.modules.auth.dto.request.RefreshTokenRequest;
@@ -14,6 +15,8 @@ public interface AuthFacade {
   AuthResponse loginWithOutlook(OutlookLoginRequest request, String clientIp, String userAgent);
 
   AuthResponse changePasswordFirstTime(ChangePasswordFirstTimeRequest request, String clientIp, String userAgent);
+
+  void changePassword(Long userId, ChangePasswordRequest request);
 
   AuthResponse.UserSummary getCurrentUserProfile(Long userId);
 

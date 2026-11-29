@@ -11,6 +11,7 @@ import org.ptit.meeting.modules.auth.constant.AuthErrorConstants;
 import org.ptit.meeting.modules.auth.constant.enums.AccountType;
 import org.ptit.meeting.modules.auth.constant.enums.IdpProvider;
 import org.ptit.meeting.modules.auth.dto.request.ChangePasswordFirstTimeRequest;
+import org.ptit.meeting.modules.auth.dto.request.ChangePasswordRequest;
 import org.ptit.meeting.modules.auth.dto.request.LoginRequest;
 import org.ptit.meeting.modules.auth.dto.request.OutlookLoginRequest;
 import org.ptit.meeting.modules.auth.dto.request.RefreshTokenRequest;
@@ -65,8 +66,8 @@ public class AuthFacadeImpl implements AuthFacade {
     // 4. Kiểm tra bắt buộc đổi mật khẩu lần đầu
     if (user.isMustChangePassword()) {
       log.warn("(login) User must change password: {}", user.getCode());
-      TokenPairDto tempToken = tokenService.generateToken(user, UUID.randomUUID().toString());
-      return buildAuthResponse(user, tempToken, true);
+      TokenPairDto tokenPair = tokenService.createSession(user, clientIp, userAgent);
+      return buildAuthResponse(user, tokenPair, true);
     }
 
     // 5. Cấp token phiên làm việc chính thức
@@ -126,6 +127,23 @@ public class AuthFacadeImpl implements AuthFacade {
     log.info("(changePasswordFirstTime) Password changed successfully for userId: {}", user.getId());
 
     return buildAuthResponse(user, tokenPair, false);
+  }
+
+  @Override
+  @Transactional
+  public void changePassword(Long userId, ChangePasswordRequest request) {
+    log.info("(changePassword) userId: {}", userId);
+
+    if (!request.newPassword().equals(request.confirmNewPassword())) {
+      throw BusinessException.invalidInput(AuthErrorConstants.PASSWORD_CONFIRM_MISMATCH);
+    }
+
+    if (request.newPassword().equals(request.oldPassword())) {
+      throw BusinessException.invalidInput(AuthErrorConstants.NEW_PASSWORD_SAME_AS_OLD);
+    }
+
+    userService.changePassword(userId, request.oldPassword(), request.newPassword());
+    log.info("(changePassword) Password changed successfully for userId: {}", userId);
   }
 
   @Override
