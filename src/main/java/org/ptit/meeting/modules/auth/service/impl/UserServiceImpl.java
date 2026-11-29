@@ -472,11 +472,11 @@ public class UserServiceImpl implements UserService {
 
     User user = getUserById(userId);
 
-    if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
+    if (user.getPasswordHash() == null || !passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
       log.warn("(changePassword) Old password mismatch for userId: {}", userId);
       throw new BusinessException(
           StatusCode.AUTHENTICATION_FAILED,
-          AuthErrorConstants.INVALID_CREDENTIALS
+          AuthErrorConstants.OLD_PASSWORD_INCORRECT
       );
     }
 

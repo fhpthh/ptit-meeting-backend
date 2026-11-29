@@ -13,6 +13,7 @@ import org.ptit.meeting.common.wrapper.BaseResponse;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.auth.constant.AuthErrorConstants;
 import org.ptit.meeting.modules.auth.dto.request.ChangePasswordFirstTimeRequest;
+import org.ptit.meeting.modules.auth.dto.request.ChangePasswordRequest;
 import org.ptit.meeting.modules.auth.dto.request.LoginRequest;
 import org.ptit.meeting.modules.auth.dto.request.LogoutRequest;
 import org.ptit.meeting.modules.auth.dto.request.OutlookLoginRequest;
@@ -101,6 +102,35 @@ public class AuthController {
   }
 
   /**
+   * Đổi mật khẩu chủ động cho người dùng đã đăng nhập.
+   */
+  @PostMapping("/change-password")
+  public BaseResponse<AuthResponse> changePassword(
+      @AuthenticationPrincipal CustomUserDetails userDetails,
+      @Valid @RequestBody ChangePasswordRequest request,
+      HttpServletRequest httpRequest
+  ) {
+    log.info("(changePassword) userDetails: {}", userDetails != null ? userDetails.getUserId() : null);
+
+    if (userDetails == null) {
+      throw new BusinessException(StatusCode.AUTHENTICATION_FAILED, AuthErrorConstants.UNAUTHORIZED);
+    }
+
+    ClientMetadata metadata = extractClientMetadata(httpRequest);
+    AuthResponse response = authFacade.changePassword(
+        userDetails.getUserId(),
+        request,
+        metadata.ip(),
+        metadata.userAgent()
+    );
+
+    return BaseResponse.success(
+        messageService.getMessage(MessageKeyConstant.AUTH_CHANGE_PASSWORD_SUCCESS),
+        response
+    );
+  }
+
+  /**
    * Lấy đường link URL đăng nhập Microsoft Entra ID (Dành cho Frontend / Postman bấm vào đăng nhập).
    */
   @GetMapping("/outlook/authorize-url")
@@ -141,7 +171,7 @@ public class AuthController {
   public BaseResponse<AuthResponse.UserSummary> getCurrentUserProfile(
       @AuthenticationPrincipal CustomUserDetails userDetails
   ) {
-    log.info("(getCurrentUserProfile) userDetails: {}", userDetails != null ? userDetails.getUserId() : null);
+    log.debug("(getCurrentUserProfile) userDetails: {}", userDetails != null ? userDetails.getUserId() : null);
 
     if (userDetails == null) {
       throw new BusinessException(StatusCode.AUTHENTICATION_FAILED, AuthErrorConstants.UNAUTHORIZED);
