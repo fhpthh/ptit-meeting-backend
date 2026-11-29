@@ -157,7 +157,7 @@ public class AuthFacadeImpl implements AuthFacade {
   @Override
   @Transactional(readOnly = true)
   public AuthResponse.UserSummary getCurrentUserProfile(Long userId) {
-    log.info("(getCurrentUserProfile) userId: {}", userId);
+    log.debug("(getCurrentUserProfile) userId: {}", userId);
 
     User user = userService.getUserById(userId);
     return mapToUserSummary(user);

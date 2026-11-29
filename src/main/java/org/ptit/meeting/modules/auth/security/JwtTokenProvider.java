@@ -2,6 +2,7 @@
 package org.ptit.meeting.modules.auth.security;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -62,8 +63,11 @@ public class JwtTokenProvider {
     try {
       Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
       return true;
+    } catch (ExpiredJwtException e) {
+      log.debug("(validateToken) JWT expired: {}", e.getMessage());
+      return false;
     } catch (JwtException | IllegalArgumentException e) {
-      log.error("(validateToken) Invalid JWT token: {}", e.getMessage());
+      log.warn("(validateToken) Invalid JWT token: {}", e.getMessage());
       return false;
     }
   }

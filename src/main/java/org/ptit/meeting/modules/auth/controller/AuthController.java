@@ -171,7 +171,7 @@ public class AuthController {
   public BaseResponse<AuthResponse.UserSummary> getCurrentUserProfile(
       @AuthenticationPrincipal CustomUserDetails userDetails
   ) {
-    log.info("(getCurrentUserProfile) userDetails: {}", userDetails != null ? userDetails.getUserId() : null);
+    log.debug("(getCurrentUserProfile) userDetails: {}", userDetails != null ? userDetails.getUserId() : null);
 
     if (userDetails == null) {
       throw new BusinessException(StatusCode.AUTHENTICATION_FAILED, AuthErrorConstants.UNAUTHORIZED);
