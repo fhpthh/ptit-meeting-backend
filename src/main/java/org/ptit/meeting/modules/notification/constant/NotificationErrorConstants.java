@@ -16,6 +16,10 @@ public final class NotificationErrorConstants {
   public static final String RECIPIENTS_LIMIT_EXCEEDED = "error.notification.recipients-limit-exceeded";
   public static final String STUDENT_NOT_IN_CLASS_SECTIONS = "error.notification.student-not-in-class-sections";
   public static final String REMINDER_MINUTES_INVALID = "error.notification.reminder-minutes-invalid";
+  public static final String ZALO_DISABLED = "error.notification.zalo.disabled";
+  public static final String ZALO_WEBHOOK_UNAUTHORIZED = "error.notification.zalo.webhook-unauthorized";
+  public static final String ZALO_OTP_INVALID = "error.notification.zalo.otp-invalid";
+  public static final String ZALO_LINK_NOT_FOUND = "error.notification.zalo.link-not-found";
 
   private NotificationErrorConstants() {
   }

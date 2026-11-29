@@ -121,6 +121,26 @@ application:
     sse-heartbeat-interval-ms: ${NOTIFICATION_SSE_HEARTBEAT_INTERVAL_MS:25000}
     max-sse-connections-per-user: ${NOTIFICATION_MAX_SSE_CONNECTIONS_PER_USER:5}
 
+  zalo:
+    enabled: ${ZALO_ENABLED:false}
+    mode: ${ZALO_MODE:POLLING}
+    api-base-url: ${ZALO_API_BASE_URL:https://bot-api.zaloplatforms.com}
+    bot-token: ${ZALO_BOT_TOKEN:}
+    bot-url: ${ZALO_BOT_URL:}
+    webhook-secret: ${ZALO_WEBHOOK_SECRET:}
+    otp-length: ${ZALO_OTP_LENGTH:6}
+    otp-ttl-seconds: ${ZALO_OTP_TTL_SECONDS:300}
+    connect-timeout-ms: ${ZALO_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${ZALO_READ_TIMEOUT_MS:5000}
+    polling-interval-ms: ${ZALO_POLLING_INTERVAL_MS:4000}
+    polling-timeout-seconds: ${ZALO_POLLING_TIMEOUT_SECONDS:3}
+    max-message-length: ${ZALO_MAX_MESSAGE_LENGTH:800}
+    max-retry-attempts: ${ZALO_MAX_RETRY_ATTEMPTS:3}
+    retry-scan-interval-ms: ${ZALO_RETRY_SCAN_INTERVAL_MS:60000}
+    retry-lock-key: ${ZALO_RETRY_LOCK_KEY:lock:notification:zalo-delivery-retry}
+    retry-lock-ttl-ms: ${ZALO_RETRY_LOCK_TTL_MS:55000}
+    retry-batch-size: ${ZALO_RETRY_BATCH_SIZE:100}
+
   recording:
     enabled: ${RECORDING_ENABLED:false}
     cleanup-interval-ms: ${RECORDING_CLEANUP_INTERVAL_MS:120000}
