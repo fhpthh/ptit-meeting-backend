@@ -131,7 +131,12 @@ public class AuthFacadeImpl implements AuthFacade {
 
   @Override
   @Transactional
-  public void changePassword(Long userId, ChangePasswordRequest request) {
+  public AuthResponse changePassword(
+      Long userId,
+      ChangePasswordRequest request,
+      String clientIp,
+      String userAgent
+  ) {
     log.info("(changePassword) userId: {}", userId);
 
     if (!request.newPassword().equals(request.confirmNewPassword())) {
@@ -142,8 +147,11 @@ public class AuthFacadeImpl implements AuthFacade {
       throw BusinessException.invalidInput(AuthErrorConstants.NEW_PASSWORD_SAME_AS_OLD);
     }
 
-    userService.changePassword(userId, request.oldPassword(), request.newPassword());
+    User user = userService.changePassword(userId, request.oldPassword(), request.newPassword());
+    TokenPairDto tokenPair = tokenService.createSession(user, clientIp, userAgent);
     log.info("(changePassword) Password changed successfully for userId: {}", userId);
+
+    return buildAuthResponse(user, tokenPair, false);
   }
 
   @Override
@@ -175,7 +183,7 @@ public class AuthFacadeImpl implements AuthFacade {
     TokenPairDto tokenPair = tokenService.createSession(user, clientIp, userAgent);
     log.info("(refreshToken) Session refreshed successfully for userId: {}", userId);
 
-    return buildAuthResponse(user, tokenPair, false);
+    return buildAuthResponse(user, tokenPair, user.isMustChangePassword());
   }
 
   @Override
@@ -223,6 +231,7 @@ public class AuthFacadeImpl implements AuthFacade {
         .fullName(user.getFullName())
         .accountType(user.getAccountType())
         .department(user.getDepartment())
+        .mustChangePassword(user.isMustChangePassword())
         .roles(user.getRoles())
         .permissions(user.getPermissions())
         .build();

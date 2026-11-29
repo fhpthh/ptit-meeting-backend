@@ -80,6 +80,11 @@ public class JwtTokenProvider {
     return extractAllClaims(token).getId();
   }
 
+  public boolean extractMustChangePassword(String token) {
+    Boolean mustChange = extractAllClaims(token).get("mustChangePassword", Boolean.class);
+    return Boolean.TRUE.equals(mustChange);
+  }
+
   @SuppressWarnings("unchecked")
   public CustomUserDetails extractUserDetails(String token) {
     Claims claims = extractAllClaims(token);

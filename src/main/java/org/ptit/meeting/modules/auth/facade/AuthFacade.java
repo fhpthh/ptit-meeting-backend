@@ -16,7 +16,7 @@ public interface AuthFacade {
 
   AuthResponse changePasswordFirstTime(ChangePasswordFirstTimeRequest request, String clientIp, String userAgent);
 
-  void changePassword(Long userId, ChangePasswordRequest request);
+  AuthResponse changePassword(Long userId, ChangePasswordRequest request, String clientIp, String userAgent);
 
   AuthResponse.UserSummary getCurrentUserProfile(Long userId);
 

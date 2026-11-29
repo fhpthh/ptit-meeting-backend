@@ -300,7 +300,8 @@ class StudentAdminIntegrationTest {
   }
 
   private String bearer(String role) {
-    User user = User.builder().id(1L).email("jwt@example.org").roles(Set.of(role)).build();
+    User user = User.builder().id(1L).email("jwt@example.org").roles(Set.of(role))
+        .mustChangePassword(false).build();
     return "Bearer " + jwt.generateToken(user, UUID.randomUUID().toString()).accessToken();
   }
 }

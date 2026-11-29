@@ -105,9 +105,10 @@ public class AuthController {
    * Đổi mật khẩu chủ động cho người dùng đã đăng nhập.
    */
   @PostMapping("/change-password")
-  public BaseResponse<Void> changePassword(
+  public BaseResponse<AuthResponse> changePassword(
       @AuthenticationPrincipal CustomUserDetails userDetails,
-      @Valid @RequestBody ChangePasswordRequest request
+      @Valid @RequestBody ChangePasswordRequest request,
+      HttpServletRequest httpRequest
   ) {
     log.info("(changePassword) userDetails: {}", userDetails != null ? userDetails.getUserId() : null);
 
@@ -115,11 +116,17 @@ public class AuthController {
       throw new BusinessException(StatusCode.AUTHENTICATION_FAILED, AuthErrorConstants.UNAUTHORIZED);
     }
 
-    authFacade.changePassword(userDetails.getUserId(), request);
+    ClientMetadata metadata = extractClientMetadata(httpRequest);
+    AuthResponse response = authFacade.changePassword(
+        userDetails.getUserId(),
+        request,
+        metadata.ip(),
+        metadata.userAgent()
+    );
 
     return BaseResponse.success(
         messageService.getMessage(MessageKeyConstant.AUTH_CHANGE_PASSWORD_SUCCESS),
-        null
+        response
     );
   }
 

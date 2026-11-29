@@ -23,6 +23,7 @@ public record AuthResponse(
       String fullName,
       AccountType accountType,
       String department,
+      boolean mustChangePassword,
       Set<String> roles,
       Set<String> permissions
   ) {}
