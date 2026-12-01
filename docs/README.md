@@ -25,6 +25,9 @@ phải đọc tài liệu trước khi tạo module mới hoặc thay đổi ki�
 
 ## Tài liệu đặc tả giải pháp và nghiệp vụ
 
+- [meeting-screen-annotation.md](./meeting-screen-annotation.md): Chú thích màn hình trong module Meeting, phân quyền, Redis tạm và đồng bộ LiveKit.
+- [meeting-whiteboard.md](./meeting-whiteboard.md): Bảng trắng lưu DB, dùng chung logic vẽ và chuyển nguồn trình bày trong Meeting.
+
 - [semester-management-solution-design.md](./semester-management-solution-design.md): Giải pháp quản lý học kỳ và năm học.
 - [timetable-solution-design.md](./timetable-solution-design.md): Giải pháp import thời khóa biểu tổng (Master Timetable).
 - [pgv-features-specification.md](./pgv-features-specification.md): Đặc tả toàn bộ tính năng, luồng giao diện và hợp đồng API dành cho vai trò Phòng Giáo vụ (`ROLE_STAFF`, `ROLE_ADMIN`).

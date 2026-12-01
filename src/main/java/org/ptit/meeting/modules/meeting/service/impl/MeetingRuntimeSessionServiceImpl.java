@@ -13,6 +13,7 @@ import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.integration.livekit.LiveKitGateway;
 import org.ptit.meeting.modules.ai.service.AiRealtimeSessionService;
 import org.ptit.meeting.modules.meeting.constant.MeetingErrorConstants;
+import org.ptit.meeting.modules.meeting.constant.enums.MeetingPresentationSource;
 import org.ptit.meeting.modules.meeting.constant.enums.MeetingRuntimeSessionStatus;
 import org.ptit.meeting.modules.meeting.constant.enums.RoomStatus;
 import org.ptit.meeting.modules.meeting.constant.enums.SessionStatus;
@@ -24,6 +25,7 @@ import org.ptit.meeting.modules.meeting.event.MeetingRuntimeSessionEndedEvent;
 import org.ptit.meeting.modules.meeting.mapper.MeetingRuntimeSessionMapper;
 import org.ptit.meeting.modules.meeting.repository.MeetingRoomRepository;
 import org.ptit.meeting.modules.meeting.repository.MeetingRuntimeSessionRepository;
+import org.ptit.meeting.modules.meeting.service.MeetingAnnotationService;
 import org.ptit.meeting.modules.meeting.service.MeetingAuthorizationService;
 import org.ptit.meeting.modules.meeting.service.MeetingChatService;
 import org.ptit.meeting.modules.meeting.service.MeetingHandRaiseService;
@@ -51,6 +53,7 @@ public class MeetingRuntimeSessionServiceImpl implements MeetingRuntimeSessionSe
   private final ApplicationEventPublisher eventPublisher;
   private final LiveKitGateway liveKitGateway;
   private final MeetingChatService chatService;
+  private final MeetingAnnotationService annotationService;
   private final MeetingHandRaiseService handRaiseService;
   private final PlatformTransactionManager transactionManager;
   private final AiRealtimeSessionService aiRealtimeSessionService;
@@ -220,6 +223,7 @@ public class MeetingRuntimeSessionServiceImpl implements MeetingRuntimeSessionSe
       liveKitGateway.deleteRoom(session.getProviderRoomName());
       aiRealtimeSessionService.stopAfterMeetingEnded(runtimeSessionId);
       chatService.clearHistory(runtimeSessionId);
+      annotationService.clearSession(runtimeSessionId);
       handRaiseService.clear(runtimeSessionId);
       session.setCleanupPending(false);
       runtimeSessionRepository.saveAndFlush(session);
@@ -227,6 +231,9 @@ public class MeetingRuntimeSessionServiceImpl implements MeetingRuntimeSessionSe
   }
 
   private void finish(MeetingSession session, Instant endedAt) {
+    session.setPresentationSource(MeetingPresentationSource.NONE);
+    session.setScreenShareSid(null);
+    session.setPresentationVersion(session.getPresentationVersion() + 1);
     session.setRuntimeStatus(MeetingRuntimeSessionStatus.ENDED);
     session.setActualEndAt(endedAt);
     session.setCleanupPending(true);

@@ -5,6 +5,8 @@ public record MeetingRoomSettingResponse(
     boolean participantCameraEnabled,
     boolean participantScreenShareEnabled,
     int maxParticipants,
-    int joinBeforeMinutes
+    int joinBeforeMinutes,
+    boolean participantAnnotationEnabled,
+    boolean participantWhiteboardEnabled
 ) {
 }

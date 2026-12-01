@@ -9,6 +9,7 @@ import java.util.UUID;
 import lombok.*;
 import org.ptit.meeting.modules.meeting.constant.enums.SessionStatus;
 import org.ptit.meeting.modules.meeting.constant.enums.MeetingRuntimeSessionStatus;
+import org.ptit.meeting.modules.meeting.constant.enums.MeetingPresentationSource;
 
 @Entity
 @Table(name = "meeting_sessions", uniqueConstraints = {
@@ -51,6 +52,17 @@ public class MeetingSession {
   @Version
   @Column(name = "row_version", nullable = false)
   private Long version;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "presentation_source", nullable = false, length = 20, columnDefinition = "varchar(20) default 'NONE'")
+  @Builder.Default
+  private MeetingPresentationSource presentationSource = MeetingPresentationSource.NONE;
+
+  @Column(name = "presentation_version", nullable = false, columnDefinition = "bigint default 0")
+  private long presentationVersion;
+
+  @Column(name = "screen_share_sid", length = 100)
+  private String screenShareSid;
 
   @Column(name = "room_id", nullable = false)
   private Long roomId;

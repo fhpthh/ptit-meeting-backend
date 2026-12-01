@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.ptit.meeting.common.base.BaseEntity;
+import org.hibernate.annotations.DynamicUpdate;
 
 import static lombok.AccessLevel.PROTECTED;
 
@@ -20,6 +21,7 @@ import static lombok.AccessLevel.PROTECTED;
 )
 @Getter
 @Setter
+@DynamicUpdate
 @NoArgsConstructor(access = PROTECTED)
 public class MeetingRoomSetting extends BaseEntity {
 
@@ -36,6 +38,24 @@ public class MeetingRoomSetting extends BaseEntity {
 
   @Column(name = "participant_screen_share_enabled", nullable = false)
   private boolean participantScreenShareEnabled;
+
+  @Column(name = "participant_annotation_enabled", nullable = false, columnDefinition = "boolean default false")
+  private boolean participantAnnotationEnabled;
+
+  @Column(name = "participant_whiteboard_enabled", nullable = false, columnDefinition = "boolean default false")
+  private boolean participantWhiteboardEnabled;
+
+  @Column(name = "whiteboard_epoch", nullable = false, columnDefinition = "bigint default 0")
+  private long whiteboardEpoch;
+
+  @Column(name = "whiteboard_version", nullable = false, columnDefinition = "bigint default 0")
+  private long whiteboardVersion;
+
+  @Column(name = "whiteboard_page_count", nullable = false, columnDefinition = "int default 1")
+  private int whiteboardPageCount = 1;
+
+  @Column(name = "whiteboard_active_page", nullable = false, columnDefinition = "int default 1")
+  private int whiteboardActivePage = 1;
 
   @Column(name = "max_participants", nullable = false)
   private int maxParticipants;

@@ -4,6 +4,23 @@ package org.ptit.meeting.modules.meeting.constant;
  * Message keys for business errors owned by the meeting module.
  */
 public final class MeetingErrorConstants {
+  public static final String WHITEBOARD_INVALID = "error.meeting.whiteboard.invalid";
+  public static final String WHITEBOARD_NOT_ALLOWED = "error.meeting.whiteboard.not-allowed";
+  public static final String WHITEBOARD_NOT_ACTIVE = "error.meeting.whiteboard.not-active";
+  public static final String WHITEBOARD_CONFLICT = "error.meeting.whiteboard.conflict";
+  public static final String WHITEBOARD_LIMIT_EXCEEDED = "error.meeting.whiteboard.limit-exceeded";
+  public static final String WHITEBOARD_RATE_LIMITED = "error.meeting.whiteboard.rate-limited";
+  public static final String WHITEBOARD_UNAVAILABLE = "error.meeting.whiteboard.unavailable";
+  public static final String PRESENTATION_CONFLICT = "error.meeting.presentation.conflict";
+  public static final String PRESENTATION_CONFIRM_REQUIRED = "error.meeting.presentation.confirm-required";
+  public static final String PRESENTATION_WHITEBOARD_ACTIVE = "error.meeting.presentation.whiteboard-active";
+  public static final String ANNOTATION_INVALID = "error.meeting.annotation.invalid";
+  public static final String ANNOTATION_NOT_ALLOWED = "error.meeting.annotation.not-allowed";
+  public static final String ANNOTATION_SOURCE_CHANGED = "error.meeting.annotation.source-changed";
+  public static final String ANNOTATION_CONFLICT = "error.meeting.annotation.conflict";
+  public static final String ANNOTATION_LIMIT_EXCEEDED = "error.meeting.annotation.limit-exceeded";
+  public static final String ANNOTATION_RATE_LIMITED = "error.meeting.annotation.rate-limited";
+  public static final String ANNOTATION_UNAVAILABLE = "error.meeting.annotation.unavailable";
   public static final String RECORDING_NOT_READY = "error.meeting.recording.not-ready";
 
   public static final String RUNTIME_SESSION_EXPIRED = "error.meeting.runtime-session.expired";

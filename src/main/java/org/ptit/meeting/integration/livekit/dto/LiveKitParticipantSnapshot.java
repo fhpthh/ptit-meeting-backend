@@ -8,6 +8,8 @@ public record LiveKitParticipantSnapshot(
     String metadata,
     long joinedAt,
     boolean canSubscribe,
-    Set<String> publishSources
+    Set<String> publishSources,
+    Set<String> screenShareTrackSids,
+    String name
 ) {
 }

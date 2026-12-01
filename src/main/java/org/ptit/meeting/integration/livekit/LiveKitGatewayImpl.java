@@ -100,7 +100,12 @@ final class LiveKitGatewayImpl implements LiveKitGateway {
         participant.getMetadata(),
         participant.getJoinedAt(),
         permission.getCanSubscribe(),
-        sources
+        sources,
+        participant.getTracksList().stream()
+            .filter(track -> track.getSource() == TrackSource.SCREEN_SHARE)
+            .map(TrackInfo::getSid)
+            .collect(Collectors.toUnmodifiableSet()),
+        participant.getName()
     );
   }
 
