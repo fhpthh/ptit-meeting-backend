@@ -30,6 +30,11 @@ public final class AuthErrorConstants {
   public static final String LECTURER_NOT_FOUND = "error.lecturer.not-found";
   public static final String LECTURER_EMAIL_EXISTS = "error.lecturer.email-exists";
   public static final String LECTURER_CODE_EXISTS = "error.lecturer.code-exists";
+  public static final String STAFF_NOT_FOUND = "error.staff-admin.not-found";
+  public static final String STAFF_EMAIL_EXISTS = "error.staff-admin.email-exists";
+  public static final String STAFF_CODE_EXISTS = "error.staff-admin.code-exists";
+  public static final String STAFF_ROLE_MISSING = "error.staff-admin.role-missing";
+  public static final String STAFF_STATUS_INVALID = "validation.staff-admin.status.invalid";
 
   private AuthErrorConstants() {
   }
