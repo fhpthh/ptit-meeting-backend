@@ -27,6 +27,8 @@ public interface MeetingRuntimeSessionRepository
 
   List<MeetingSession> findAllByRoomIdAndStatus(Long roomId, SessionStatus status);
 
+  List<MeetingSession> findAllByRoom_PublicIdAndStatus(String roomId, SessionStatus status);
+
   @EntityGraph(attributePaths = "room")
   List<MeetingSession> findAllByStatus(SessionStatus status);
 

@@ -126,6 +126,19 @@ Quy định:
 
 ## 3. Dependency nội bộ module
 
+Chú thích màn hình thuộc `modules.meeting`, dùng `MeetingAnnotationService` và
+`MeetingErrorConstants`. Chỉ cờ cho phép thành viên chú thích được lưu trong setting
+phòng; nét vẽ là Redis tạm, gắn với track/shareId/epoch của lần chia sẻ. OWNER/HOST
+được cập nhật riêng cờ này qua API annotations/settings; quyền sửa các setting phòng
+khác vẫn OWNER-only. Xem `meeting-screen-annotation.md`.
+
+Bảng trắng cũng thuộc Meeting, dùng chung `MeetingDrawingService` với chú thích cho
+quyền truy cập buổi họp, validation và thao tác đối tượng. Bảng lưu từng đối tượng
+trong DB theo trang; số trang/trang đang mở và metadata nằm trên setting phòng. API whiteboard/settings cho OWNER/HOST
+chỉ sửa cờ viết bảng. Nguồn NONE/SCREEN/WHITEBOARD thuộc session, dùng cùng khóa với
+API share. Dùng lại DTO điểm/công cụ/đối tượng chú thích hiện có, không tạo bộ model
+vẽ song song. Xem `meeting-whiteboard.md`.
+
 ```text
 controller
     -> dto.request / dto.response

@@ -18,10 +18,11 @@ import org.ptit.meeting.integration.livekit.LiveKitIntegrationException;
 import org.ptit.meeting.integration.livekit.dto.LiveKitJoinGrant;
 import org.ptit.meeting.integration.livekit.dto.LiveKitParticipantSnapshot;
 import org.ptit.meeting.integration.livekit.dto.LiveKitTokenResult;
+import org.ptit.meeting.modules.ai.service.AiWorkerAuthorizationService;
 import org.ptit.meeting.modules.auth.entity.User;
 import org.ptit.meeting.modules.auth.service.UserService;
-import org.ptit.meeting.modules.ai.service.AiWorkerAuthorizationService;
 import org.ptit.meeting.modules.meeting.constant.MeetingErrorConstants;
+import org.ptit.meeting.modules.meeting.constant.enums.MeetingPresentationSource;
 import org.ptit.meeting.modules.meeting.constant.enums.MeetingRole;
 import org.ptit.meeting.modules.meeting.constant.enums.MeetingRuntimeSessionStatus;
 import org.ptit.meeting.modules.meeting.constant.enums.RoomStatus;
@@ -34,11 +35,13 @@ import org.ptit.meeting.modules.meeting.entity.Room;
 import org.ptit.meeting.modules.meeting.event.MeetingRuntimeSessionEndedEvent;
 import org.ptit.meeting.modules.meeting.repository.MeetingRoomRepository;
 import org.ptit.meeting.modules.meeting.repository.MeetingRuntimeSessionRepository;
+import org.ptit.meeting.modules.meeting.service.MeetingAnnotationService;
 import org.ptit.meeting.modules.meeting.service.MeetingAuthorizationService;
 import org.ptit.meeting.modules.meeting.service.MeetingJoinService;
 import org.ptit.meeting.modules.meeting.service.MeetingModerationService;
 import org.ptit.meeting.modules.meeting.service.MeetingRoomService;
 import org.ptit.meeting.modules.meeting.service.MeetingRuntimeSessionService;
+import org.ptit.meeting.modules.meeting.service.MeetingWhiteboardService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +58,8 @@ public class MeetingJoinServiceImpl implements MeetingJoinService {
   private final MeetingRoomRepository roomRepository;
   private final MeetingRoomService roomService;
   private final MeetingAuthorizationService authorizationService;
+  private final MeetingAnnotationService annotationService;
+  private final MeetingWhiteboardService whiteboardService;
   private final MeetingModerationService moderationService;
   private final UserService userService;
   private final ObjectMapper objectMapper;
@@ -148,6 +153,7 @@ public class MeetingJoinServiceImpl implements MeetingJoinService {
       if (occupied) {
         throw BusinessException.existed(MeetingErrorConstants.SCREEN_SHARE_BUSY);
       }
+      whiteboardService.screenShareAcquired(session, participant.sid());
       LiveKitJoinGrant grant = createGrant(session, room, setting, role, user, true, null);
       updateConnectedParticipant(grant);
     } catch (LiveKitIntegrationException exception) {
@@ -167,14 +173,14 @@ public class MeetingJoinServiceImpl implements MeetingJoinService {
     try {
       for (LiveKitParticipantSnapshot participant : orderedParticipants(session)) {
         if (participant.identity().equals("user-" + currentUserId)
-            && participant.sid().equals(participantSid)
-            && participant.publishSources().contains("screen_share")) {
-          // Revoke this connection's screen sources without restoring stale mic/camera rights.
-          liveKitGateway.updateParticipant(new LiveKitJoinGrant(
-              session.getProviderRoomName(), participant.identity(),
-              userService.getUserById(currentUserId).getFullName(), participant.metadata(),
-              participant.canSubscribe(), participant.publishSources().contains("microphone"),
-              participant.publishSources().contains("camera"), false, true));
+            && participant.sid().equals(participantSid)) {
+          if (participant.publishSources().contains("screen_share")) {
+            liveKitGateway.revokeScreenShare(session.getProviderRoomName(), participant);
+          }
+          // Only the authenticated connection may release this SID; disconnects use the trusted webhook.
+          annotationService.clearForPresenter(runtimeSessionId, participantSid);
+          whiteboardService.screenShareReleased(runtimeSessionId, participantSid);
+          break;
         }
       }
     } catch (LiveKitIntegrationException exception) {
@@ -357,27 +363,29 @@ public class MeetingJoinServiceImpl implements MeetingJoinService {
     if (session.getRuntimeStatus() != MeetingRuntimeSessionStatus.ACTIVE) {
       return List.of();
     }
-    if (room.getRoomType() == RoomType.EVENT) {
-      // Read temporary grants under the same lock as grant/revoke to avoid restoring stale access.
-      participants = orderedParticipants(session);
-    }
+    // Sharing and temporary grants must be read after the same lock as presentation transitions.
+    participants = orderedParticipants(session);
     int admitted = 0;
     boolean screenShareAssigned = false;
+    String screenShareSid = null;
     for (LiveKitParticipantSnapshot participant : participants) {
       if (aiWorkerAuthorizationService.isAuthorized(session.getPublicId(), participant)) {
         continue;
       }
       LiveKitJoinGrant grant = room.getStatus() != RoomStatus.ACTIVE
           ? null : currentGrant(session, room, setting, participant,
-              !screenShareAssigned && participant.publishSources().contains("screen_share"));
+              session.getPresentationSource() != MeetingPresentationSource.WHITEBOARD
+                  && !screenShareAssigned && participant.publishSources().contains("screen_share"));
       if (grant == null || admitted >= setting.getMaxParticipants()) {
         liveKitGateway.removeParticipant(session.getProviderRoomName(), participant.identity());
       } else {
         admitted++;
         screenShareAssigned = screenShareAssigned || grant.canShareScreen();
+        if (grant.canShareScreen()) screenShareSid = participant.sid();
         updateAccessIfChanged(participant, grant);
       }
     }
+    whiteboardService.reconcileScreenShare(session, screenShareSid);
     return participants;
   }
 

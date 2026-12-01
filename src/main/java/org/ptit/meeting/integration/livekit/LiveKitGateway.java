@@ -15,6 +15,12 @@ public interface LiveKitGateway {
 
   boolean updateParticipant(LiveKitJoinGrant grant);
 
+  default boolean revokeScreenShare(String roomName, LiveKitParticipantSnapshot participant) {
+    return updateParticipant(new LiveKitJoinGrant(roomName, participant.identity(), participant.name(),
+        participant.metadata(), participant.canSubscribe(), participant.publishSources().contains("microphone"),
+        participant.publishSources().contains("camera"), false, true));
+  }
+
   void deleteRoom(String roomName);
 
   boolean mutePublishedTrack(

@@ -30,7 +30,9 @@ public class MeetingRoomMapper {
         setting.isParticipantCameraEnabled(),
         setting.isParticipantScreenShareEnabled(),
         setting.getMaxParticipants(),
-        setting.getJoinBeforeMinutes()
+        setting.getJoinBeforeMinutes(),
+        setting.isParticipantAnnotationEnabled(),
+        setting.isParticipantWhiteboardEnabled()
     );
   }
 }

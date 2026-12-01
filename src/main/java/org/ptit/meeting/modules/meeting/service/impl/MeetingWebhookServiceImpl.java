@@ -4,17 +4,19 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
-import lombok.extern.slf4j.Slf4j;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.ptit.meeting.integration.livekit.dto.LiveKitWebhookPayload;
 import org.ptit.meeting.modules.meeting.dto.internal.ParticipantConnectionEvent;
 import org.ptit.meeting.modules.meeting.entity.MeetingSession;
 import org.ptit.meeting.modules.meeting.repository.MeetingRuntimeSessionRepository;
 import org.ptit.meeting.modules.meeting.service.LiveKitWebhookEventService;
+import org.ptit.meeting.modules.meeting.service.MeetingAnnotationService;
 import org.ptit.meeting.modules.meeting.service.MeetingAttendanceService;
-import org.ptit.meeting.modules.meeting.service.MeetingJoinService;
 import org.ptit.meeting.modules.meeting.service.MeetingHandRaiseService;
+import org.ptit.meeting.modules.meeting.service.MeetingJoinService;
 import org.ptit.meeting.modules.meeting.service.MeetingWebhookService;
+import org.ptit.meeting.modules.meeting.service.MeetingWhiteboardService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -31,6 +33,8 @@ public class MeetingWebhookServiceImpl implements MeetingWebhookService {
   private final LiveKitWebhookEventService webhookEventService;
   private final MeetingAttendanceService attendanceService;
   private final MeetingHandRaiseService handRaiseService;
+  private final MeetingAnnotationService annotationService;
+  private final MeetingWhiteboardService whiteboardService;
   private final MeetingRuntimeSessionRepository runtimeSessionRepository;
   private final MeetingJoinService joinService;
   private final ObjectMapper objectMapper;
@@ -112,6 +116,8 @@ public class MeetingWebhookServiceImpl implements MeetingWebhookService {
       case PARTICIPANT_JOINED -> attendanceService.recordJoined(connectionEvent);
       case PARTICIPANT_LEFT -> {
         attendanceService.recordLeft(connectionEvent);
+        annotationService.clearForPresenter(connectionEvent.runtimeSessionId(), connectionEvent.participantSid());
+        whiteboardService.screenShareReleased(connectionEvent.runtimeSessionId(), connectionEvent.participantSid());
         handRaiseService.removeDisconnected(
             connectionEvent.runtimeSessionId(),
             providerRoomName,
