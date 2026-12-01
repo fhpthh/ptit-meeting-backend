@@ -63,6 +63,7 @@ public class SecurityConfig {
         .authorizeHttpRequests(auth -> auth
             .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
             .requestMatchers(PUBLIC_ENDPOINTS).permitAll()
+            .requestMatchers("/api/v1/admin/staff", "/api/v1/admin/staff/**").hasRole("ADMIN")
             .requestMatchers("/api/v1/admin/students", "/api/v1/admin/students/**",
                 "/api/v1/admin/student-structure", "/api/v1/admin/student-structure/**")
             .hasAnyRole("STAFF", "ADMIN")

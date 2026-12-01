@@ -58,6 +58,20 @@ Không duy trì hai convention song song.
 - Message và validation: chỉ dùng bundle `src/main/resources/i18n/messages*.properties`.
 - Không khôi phục cấu trúc hexagonal `layer/domain/application/infrastructure`.
 
+## Admin quản lý giáo vụ - 2026-12-01
+
+`/api/v1/admin/staff` chỉ cho `ROLE_ADMIN`, với GET danh sách có `keyword`, `status`,
+`page`, `size`; GET/PUT/DELETE `/{id}`; POST tạo mới và PATCH `/{id}/status`.
+Chỉ tài khoản `accountType = STAFF` được đọc/sửa. Danh sách sắp xếp theo họ tên rồi ID.
+POST/PUT dùng cùng `StaffAdminSaveRequest` vì có cùng validation: mã, họ tên, email
+`@ptit.edu.vn` bắt buộc, đơn vị tùy chọn. Mã/email không trùng tài khoản khác.
+Tạo mới gán `ROLE_STAFF`, đăng nhập qua Microsoft hiện có, không tạo mật khẩu nội bộ.
+Cập nhật bổ sung `ROLE_STAFF` nếu tài khoản STAFF cũ chưa có quyền này.
+DELETE chuyển INACTIVE để giữ dữ liệu; PATCH chỉ nhận ACTIVE/INACTIVE. Việc ngừng
+tài khoản chặn đăng nhập/refresh theo cơ chế auth hiện có; access token đã cấp vẫn
+có thể dùng đến khi hết hạn. Không thay đổi cơ chế xác thực JWT trong phạm vi này.
+Theo yêu cầu người dùng, không tạo file test mới; chạy `mvn test` hiện có.
+
 ## Tìm kiếm giảng viên - 2026-11-28
 
 `GET /api/v1/admin/lecturers?keyword=...` tìm theo một phần họ tên, mã, email hoặc
