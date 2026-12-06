@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import org.ptit.meeting.common.wrapper.BaseResponse;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingDrawingOperationRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingWhiteboardPresentationRequest;
-import org.ptit.meeting.modules.meeting.dto.request.MeetingWhiteboardSettingRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingWhiteboardPageRequest;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingWhiteboardResponse;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingWhiteboardResponse.ChangeResponse;
@@ -18,6 +17,13 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class MeetingWhiteboardController {
   private final MeetingWhiteboardService whiteboardService;
+
+  @GetMapping("/saved")
+  public BaseResponse<MeetingWhiteboardResponse.SavedResponse> getSaved(@PathVariable String sessionId,
+      @RequestParam(defaultValue = "1") int pageNumber,
+      @AuthenticationPrincipal(expression = "userId") Long userId) {
+    return BaseResponse.success(whiteboardService.getSaved(sessionId, pageNumber, userId));
+  }
 
   @GetMapping
   public BaseResponse<MeetingWhiteboardResponse> getSnapshot(@PathVariable String sessionId,
@@ -38,13 +44,6 @@ public class MeetingWhiteboardController {
       @Valid @RequestBody MeetingWhiteboardPresentationRequest request,
       @AuthenticationPrincipal(expression = "userId") Long userId) {
     return BaseResponse.success(whiteboardService.present(sessionId, request, userId));
-  }
-
-  @PatchMapping("/settings")
-  public BaseResponse<MeetingWhiteboardResponse> updateSetting(@PathVariable String sessionId,
-      @Valid @RequestBody MeetingWhiteboardSettingRequest request,
-      @AuthenticationPrincipal(expression = "userId") Long userId) {
-    return BaseResponse.success(whiteboardService.updateSetting(sessionId, request, userId));
   }
 
   @PutMapping("/page")

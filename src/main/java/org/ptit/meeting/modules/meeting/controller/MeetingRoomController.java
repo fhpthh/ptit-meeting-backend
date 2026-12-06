@@ -8,8 +8,6 @@ import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomSettingUpdateRequ
 import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomUpdateRequest;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingRoomResponse;
 import org.ptit.meeting.modules.meeting.service.MeetingRoomService;
-import org.ptit.meeting.modules.meeting.service.MeetingWhiteboardService;
-import org.ptit.meeting.modules.meeting.dto.response.MeetingWhiteboardResponse;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,14 +19,6 @@ import java.util.List;
 public class MeetingRoomController {
 
   private final MeetingRoomService roomService;
-  private final MeetingWhiteboardService whiteboardService;
-
-  @GetMapping("/{roomId}/whiteboard")
-  public BaseResponse<MeetingWhiteboardResponse.SavedResponse> getWhiteboard(
-      @PathVariable String roomId, @RequestParam(defaultValue = "1") int pageNumber,
-      @AuthenticationPrincipal(expression = "userId") Long currentUserId) {
-    return BaseResponse.success(whiteboardService.getSaved(roomId, pageNumber, currentUserId));
-  }
 
   @PostMapping
   public BaseResponse<MeetingRoomResponse> create(

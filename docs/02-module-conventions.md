@@ -134,8 +134,10 @@ khác vẫn OWNER-only. Xem `meeting-screen-annotation.md`.
 
 Bảng trắng cũng thuộc Meeting, dùng chung `MeetingDrawingService` với chú thích cho
 quyền truy cập buổi họp, validation và thao tác đối tượng. Bảng lưu từng đối tượng
-trong DB theo trang; số trang/trang đang mở và metadata nằm trên setting phòng. API whiteboard/settings cho OWNER/HOST
-chỉ sửa cờ viết bảng. Nguồn NONE/SCREEN/WHITEBOARD thuộc session, dùng cùng khóa với
+trong DB theo phiên/trang; số trang/trang đang mở và epoch/version nằm trên `MeetingSession`.
+Các phiên cùng phòng không dùng chung nội dung. Chỉ OWNER/HOST được viết, sửa, xóa và quản lý
+bảng; PARTICIPANT/VIEWER chỉ xem. Đã bỏ cờ cộng tác bảng và API whiteboard/settings;
+quyền chú thích màn hình không cấp quyền viết bảng. Nguồn NONE/SCREEN/WHITEBOARD thuộc session, dùng cùng khóa với
 API share. Dùng lại DTO điểm/công cụ/đối tượng chú thích hiện có, không tạo bộ model
 vẽ song song. Xem `meeting-whiteboard.md`.
 
