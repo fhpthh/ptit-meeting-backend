@@ -10,7 +10,6 @@ public record MeetingWhiteboardResponse(
     PresentationResponse presentation,
     long epoch,
     long version,
-    boolean participantWhiteboardEnabled,
     boolean canDraw,
     boolean canManage,
     List<MeetingAnnotationObjectResponse> objects,
@@ -21,12 +20,12 @@ public record MeetingWhiteboardResponse(
 
   /** Broadcasts deliberately omit user-specific permission flags. */
   public record ChangeResponse(String runtimeSessionId, String type, PresentationResponse presentation,
-      long epoch, long version, Boolean participantWhiteboardEnabled, MeetingAnnotationObjectResponse object,
+      long epoch, long version, MeetingAnnotationObjectResponse object,
       int activePage, int pageCount) { }
 
   public record PageResponse(int pageNumber, Instant updatedAt) { }
 
-  /** Read-only room content, available without joining a running meeting. */
-  public record SavedResponse(String roomId, long version, int pageCount, int pageNumber,
+  /** Read-only session content, available after the meeting without joining LiveKit. */
+  public record SavedResponse(String roomId, String runtimeSessionId, long version, int pageCount, int pageNumber,
       List<PageResponse> pages, List<MeetingAnnotationObjectResponse> objects) { }
 }

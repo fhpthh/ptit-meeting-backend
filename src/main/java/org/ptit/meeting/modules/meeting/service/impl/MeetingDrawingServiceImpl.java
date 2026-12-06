@@ -77,7 +77,7 @@ public class MeetingDrawingServiceImpl implements MeetingDrawingService {
     if (participants.stream().noneMatch(participant -> participant.identity().equals("user-" + userId))) {
       throw BusinessException.unauthorized(MeetingErrorConstants.ACCESS_DENIED);
     }
-    // Also serialize the room's persistent board across overlapping meeting sessions.
+    // The session lock serializes its board; the room lock protects shared permission changes.
     MeetingRoomSetting setting = settingRepository.findByRoomIdForUpdate(session.getMeetingRoomId())
         .orElseThrow(() -> BusinessException.invalidInput(MeetingErrorConstants.SETTING_INVALID));
     return new Access(session, role, setting, participants);

@@ -61,6 +61,20 @@ public class MeetingSession {
   @Column(name = "presentation_version", nullable = false, columnDefinition = "bigint default 0")
   private long presentationVersion;
 
+  @Column(name = "whiteboard_epoch", nullable = false, columnDefinition = "bigint default 0")
+  private long whiteboardEpoch;
+
+  @Column(name = "whiteboard_version", nullable = false, columnDefinition = "bigint default 0")
+  private long whiteboardVersion;
+
+  @Column(name = "whiteboard_page_count", nullable = false, columnDefinition = "int default 1")
+  @Builder.Default
+  private int whiteboardPageCount = 1;
+
+  @Column(name = "whiteboard_active_page", nullable = false, columnDefinition = "int default 1")
+  @Builder.Default
+  private int whiteboardActivePage = 1;
+
   @Column(name = "screen_share_sid", length = 100)
   private String screenShareSid;
 
@@ -130,6 +144,9 @@ public class MeetingSession {
     setScheduledEndAt(scheduledEndAt);
     this.createdByUserId = createdByUserId;
     this.status = SessionStatus.SCHEDULED;
+    this.presentationSource = MeetingPresentationSource.NONE;
+    this.whiteboardPageCount = 1;
+    this.whiteboardActivePage = 1;
   }
 
   public String getMeetingRoomId() {

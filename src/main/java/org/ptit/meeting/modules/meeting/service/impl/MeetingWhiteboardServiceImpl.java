@@ -1,6 +1,5 @@
 package org.ptit.meeting.modules.meeting.service.impl;
 
-import static org.ptit.meeting.modules.meeting.service.MeetingDrawingService.canDraw;
 import static org.ptit.meeting.modules.meeting.service.MeetingDrawingService.canManage;
 
 import java.nio.charset.StandardCharsets;
@@ -22,20 +21,16 @@ import org.ptit.meeting.modules.meeting.constant.enums.MeetingPresentationSource
 import org.ptit.meeting.modules.meeting.constant.enums.SessionStatus;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingDrawingOperationRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingWhiteboardPresentationRequest;
-import org.ptit.meeting.modules.meeting.dto.request.MeetingWhiteboardSettingRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingWhiteboardPageRequest;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingAnnotationObjectResponse;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingWhiteboardResponse.ChangeResponse;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingWhiteboardResponse.PresentationResponse;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingWhiteboardResponse;
-import org.ptit.meeting.modules.meeting.entity.MeetingRoomSetting;
 import org.ptit.meeting.modules.meeting.entity.MeetingSession;
-import org.ptit.meeting.modules.meeting.entity.MeetingWhiteboardObject;
-import org.ptit.meeting.modules.meeting.event.MeetingRoomAccessChangedEvent;
+import org.ptit.meeting.modules.meeting.entity.MeetingWhiteboard;
 import org.ptit.meeting.modules.meeting.event.MeetingWhiteboardChangedEvent;
-import org.ptit.meeting.modules.meeting.repository.MeetingRoomSettingRepository;
 import org.ptit.meeting.modules.meeting.repository.MeetingRuntimeSessionRepository;
-import org.ptit.meeting.modules.meeting.repository.MeetingWhiteboardObjectRepository;
+import org.ptit.meeting.modules.meeting.repository.MeetingWhiteboardRepository;
 import org.ptit.meeting.modules.meeting.service.MeetingAnnotationService;
 import org.ptit.meeting.modules.meeting.service.MeetingDrawingService.Access;
 import org.ptit.meeting.modules.meeting.service.MeetingDrawingService.Surface;
@@ -52,8 +47,7 @@ public class MeetingWhiteboardServiceImpl implements MeetingWhiteboardService {
   private static final int MAX_PAGES = 100;
   private final MeetingDrawingService drawingService;
   private final MeetingAuthorizationService authorizationService;
-  private final MeetingWhiteboardObjectRepository objectRepository;
-  private final MeetingRoomSettingRepository settingRepository;
+  private final MeetingWhiteboardRepository whiteboardRepository;
   private final MeetingRuntimeSessionRepository sessionRepository;
   private final MeetingAnnotationService annotationService;
   private final LiveKitGateway liveKitGateway;
@@ -72,49 +66,47 @@ public class MeetingWhiteboardServiceImpl implements MeetingWhiteboardService {
   public ChangeResponse apply(String sessionId, MeetingDrawingOperationRequest request, Long userId) {
     Access access = drawingService.requireAccess(sessionId, userId);
     MeetingSession session = access.session();
-    MeetingRoomSetting setting = access.setting();
     if (session.getPresentationSource() != MeetingPresentationSource.WHITEBOARD) {
       throw new BusinessException(StatusCode.CONFLICT, MeetingErrorConstants.WHITEBOARD_NOT_ACTIVE);
     }
-    if (!canDraw(access.role(), setting.isParticipantWhiteboardEnabled())) throw forbidden();
+    if (!canManage(access.role())) throw forbidden();
     drawingService.validateOperation(Surface.WHITEBOARD, request);
-    if (request.epoch() != setting.getWhiteboardEpoch()
+    if (request.epoch() != session.getWhiteboardEpoch()
         || request.presentationVersion() != session.getPresentationVersion()
-        || request.pageNumber() != setting.getWhiteboardActivePage()) {
+        || request.pageNumber() != session.getWhiteboardActivePage()) {
       throw new BusinessException(StatusCode.CONFLICT, MeetingErrorConstants.WHITEBOARD_CONFLICT);
     }
     drawingService.rateLimit(Surface.WHITEBOARD, sessionId, userId);
     if (request.action() == MeetingAnnotationAction.CLEAR) {
-      if (!canManage(access.role())) throw forbidden();
-      objectRepository.deletePage(setting.getRoomId(), setting.getWhiteboardActivePage());
-      setting.setWhiteboardEpoch(setting.getWhiteboardEpoch() + 1);
-      setting.setWhiteboardVersion(setting.getWhiteboardVersion() + 1);
-      return publish(session, setting, "CLEAR", null);
+      whiteboardRepository.deletePage(session.getPublicId(), session.getWhiteboardActivePage());
+      session.setWhiteboardEpoch(session.getWhiteboardEpoch() + 1);
+      session.setWhiteboardVersion(session.getWhiteboardVersion() + 1);
+      return publish(session, "CLEAR", null);
     }
 
-    MeetingWhiteboardObject stored = objectRepository
-        .findByRoomIdAndObjectId(setting.getRoomId(), request.objectId().toString()).orElse(null);
-    if (stored != null && stored.getPageNumber() != setting.getWhiteboardActivePage()) {
+    MeetingWhiteboard stored = whiteboardRepository
+        .findByRuntimeSessionIdAndObjectId(session.getPublicId(), request.objectId().toString()).orElse(null);
+    if (stored != null && stored.getPageNumber() != session.getWhiteboardActivePage()) {
       throw new BusinessException(StatusCode.CONFLICT, MeetingErrorConstants.WHITEBOARD_CONFLICT);
     }
     MeetingAnnotationObjectResponse previous = stored == null ? null
         : drawingService.decode(Surface.WHITEBOARD, stored.getPayload(), MeetingAnnotationObjectResponse.class);
     MeetingAnnotationObjectResponse changed = drawingService.change(Surface.WHITEBOARD, request, previous,
-        setting.getWhiteboardVersion() + 1, userId, canManage(access.role()));
+        session.getWhiteboardVersion() + 1, userId, canManage(access.role()));
     // A retry must not increment either the object version or the board version.
-    if (changed == previous) return event(session, setting, request.action().name(), previous);
+    if (changed == previous) return event(session, request.action().name(), previous);
     if (stored == null) {
-      if (objectRepository.countByRoomIdAndPageNumber(setting.getRoomId(), setting.getWhiteboardActivePage())
+      if (whiteboardRepository.countByRuntimeSessionIdAndPageNumber(session.getPublicId(), session.getWhiteboardActivePage())
           >= MeetingDrawingService.MAX_OBJECTS) {
         throw BusinessException.invalidInput(MeetingErrorConstants.WHITEBOARD_LIMIT_EXCEEDED);
       }
-      stored = new MeetingWhiteboardObject(setting.getRoomId(), request.objectId().toString(), setting.getWhiteboardActivePage());
+      stored = new MeetingWhiteboard(session.getPublicId(), request.objectId().toString(), session.getWhiteboardActivePage());
     }
-    setting.setWhiteboardVersion(setting.getWhiteboardVersion() + 1);
-    ChangeResponse response = event(session, setting, request.action().name(), changed);
+    session.setWhiteboardVersion(session.getWhiteboardVersion() + 1);
+    ChangeResponse response = event(session, request.action().name(), changed);
     drawingService.checkPacket(Surface.WHITEBOARD, response);
     stored.setPayload(drawingService.encode(Surface.WHITEBOARD, changed));
-    objectRepository.save(stored);
+    whiteboardRepository.save(stored);
     eventPublisher.publishEvent(new MeetingWhiteboardChangedEvent(session.getProviderRoomName(), response));
     return response;
   }
@@ -150,70 +142,57 @@ public class MeetingWhiteboardServiceImpl implements MeetingWhiteboardService {
       }
       annotationService.clearSession(sessionId);
     }
-    changePresentation(session, access.setting(), request.active()
+    changePresentation(session, request.active()
         ? MeetingPresentationSource.WHITEBOARD : MeetingPresentationSource.NONE, null);
     return snapshot(access, null);
   }
 
   @Override
   @Transactional
-  public MeetingWhiteboardResponse updateSetting(String sessionId, MeetingWhiteboardSettingRequest request, Long userId) {
-    Access access = drawingService.requireAccess(sessionId, userId);
-    if (!canManage(access.role())) throw forbidden();
-    if (request == null || request.participantWhiteboardEnabled() == null) {
-      throw BusinessException.invalidInput(MeetingErrorConstants.WHITEBOARD_INVALID);
-    }
-    access.setting().setParticipantWhiteboardEnabled(request.participantWhiteboardEnabled());
-    eventPublisher.publishEvent(new MeetingRoomAccessChangedEvent(access.setting().getRoomId()));
-    return snapshot(access, access.setting().getWhiteboardVersion());
-  }
-
-  @Override
-  @Transactional
   public MeetingWhiteboardResponse changePage(String sessionId, MeetingWhiteboardPageRequest request, Long userId) {
     Access access = drawingService.requireAccess(sessionId, userId);
+    MeetingSession session = access.session();
     if (!canManage(access.role())) throw forbidden();
-    MeetingRoomSetting setting = access.setting();
     if (request == null || request.expectedVersion() < 0) {
       throw BusinessException.invalidInput(MeetingErrorConstants.WHITEBOARD_INVALID);
     }
     if (access.session().getPresentationSource() != MeetingPresentationSource.WHITEBOARD) {
       throw new BusinessException(StatusCode.CONFLICT, MeetingErrorConstants.WHITEBOARD_NOT_ACTIVE);
     }
-    if (request.expectedVersion() != setting.getWhiteboardVersion()) {
+    if (request.expectedVersion() != session.getWhiteboardVersion()) {
       throw new BusinessException(StatusCode.CONFLICT, MeetingErrorConstants.WHITEBOARD_CONFLICT);
     }
-    int page = request.pageNumber() == null ? setting.getWhiteboardPageCount() + 1 : request.pageNumber();
-    if (page < 1 || page > MAX_PAGES || page > setting.getWhiteboardPageCount() + (request.pageNumber() == null ? 1 : 0)) {
+    int page = request.pageNumber() == null ? session.getWhiteboardPageCount() + 1 : request.pageNumber();
+    if (page < 1 || page > MAX_PAGES || page > session.getWhiteboardPageCount() + (request.pageNumber() == null ? 1 : 0)) {
       throw BusinessException.invalidInput(MeetingErrorConstants.WHITEBOARD_LIMIT_EXCEEDED);
     }
-    if (page == setting.getWhiteboardActivePage()) return snapshot(access, null);
+    if (page == session.getWhiteboardActivePage()) return snapshot(access, null);
     drawingService.rateLimit(Surface.WHITEBOARD, sessionId, userId);
-    setting.setWhiteboardPageCount(Math.max(page, setting.getWhiteboardPageCount()));
-    setting.setWhiteboardActivePage(page);
-    setting.setWhiteboardEpoch(setting.getWhiteboardEpoch() + 1);
-    setting.setWhiteboardVersion(setting.getWhiteboardVersion() + 1);
-    publish(access.session(), setting, "PAGE", null);
+    session.setWhiteboardPageCount(Math.max(page, session.getWhiteboardPageCount()));
+    session.setWhiteboardActivePage(page);
+    session.setWhiteboardEpoch(session.getWhiteboardEpoch() + 1);
+    session.setWhiteboardVersion(session.getWhiteboardVersion() + 1);
+    publish(access.session(), "PAGE", null);
     return snapshot(access, null);
   }
 
   @Override
   @Transactional(readOnly = true)
-  public MeetingWhiteboardResponse.SavedResponse getSaved(String roomId, int pageNumber, Long userId) {
-    authorizationService.requireRoomAccess(roomId, userId);
-    MeetingRoomSetting setting = settingRepository.findByRoomId(roomId)
-        .orElseThrow(() -> BusinessException.invalidInput(MeetingErrorConstants.SETTING_INVALID));
-    if (pageNumber < 1 || pageNumber > setting.getWhiteboardPageCount()) {
+  public MeetingWhiteboardResponse.SavedResponse getSaved(String sessionId, int pageNumber, Long userId) {
+    MeetingSession session = sessionRepository.findByPublicId(sessionId)
+        .orElseThrow(() -> BusinessException.notExisted(MeetingErrorConstants.RUNTIME_SESSION_NOT_FOUND));
+    authorizationService.requireRoomAccess(session.getMeetingRoomId(), userId);
+    if (pageNumber < 1 || pageNumber > session.getWhiteboardPageCount()) {
       throw BusinessException.invalidInput(MeetingErrorConstants.WHITEBOARD_INVALID);
     }
-    var summaries = objectRepository.summarizePages(roomId).stream()
-        .collect(Collectors.toMap(MeetingWhiteboardObjectRepository.PageSummary::getPageNumber, Function.identity()));
-    var pages = IntStream.rangeClosed(1, setting.getWhiteboardPageCount())
+    var summaries = whiteboardRepository.summarizePages(session.getPublicId()).stream()
+        .collect(Collectors.toMap(MeetingWhiteboardRepository.PageSummary::getPageNumber, Function.identity()));
+    var pages = IntStream.rangeClosed(1, session.getWhiteboardPageCount())
         .mapToObj(page -> new MeetingWhiteboardResponse.PageResponse(page,
             summaries.containsKey(page) ? summaries.get(page).getUpdatedAt() : null)).toList();
-    return new MeetingWhiteboardResponse.SavedResponse(roomId, setting.getWhiteboardVersion(),
-        setting.getWhiteboardPageCount(), pageNumber, pages,
-        objects(roomId, pageNumber).stream().filter(object -> !object.deleted()).toList());
+    return new MeetingWhiteboardResponse.SavedResponse(session.getMeetingRoomId(), session.getPublicId(),
+        session.getWhiteboardVersion(), session.getWhiteboardPageCount(), pageNumber, pages,
+        objects(session.getPublicId(), pageNumber).stream().filter(object -> !object.deleted()).toList());
   }
 
   @Override
@@ -241,35 +220,31 @@ public class MeetingWhiteboardServiceImpl implements MeetingWhiteboardService {
     if (session.getPresentationSource() == MeetingPresentationSource.WHITEBOARD) return;
     MeetingPresentationSource source = participantSid == null ? MeetingPresentationSource.NONE : MeetingPresentationSource.SCREEN;
     if (session.getPresentationSource() == source && Objects.equals(session.getScreenShareSid(), participantSid)) return;
-    MeetingRoomSetting setting = settingRepository.findByRoomId(session.getMeetingRoomId())
-        .orElseThrow(() -> BusinessException.invalidInput(MeetingErrorConstants.SETTING_INVALID));
-    changePresentation(session, setting, source, participantSid);
+    changePresentation(session, source, participantSid);
   }
 
   @Override
   @Transactional(readOnly = true)
   public void broadcastRoomSetting(String roomId) {
-    MeetingRoomSetting setting = settingRepository.findByRoomId(roomId).orElse(null);
-    if (setting == null) return;
     for (MeetingSession session : sessionRepository.findAllByRoom_PublicIdAndStatus(roomId, SessionStatus.LIVE)) {
       liveKitGateway.broadcastReliableData(session.getProviderRoomName(), drawingService.encode(Surface.WHITEBOARD,
-          event(session, setting, "SETTINGS", null)).getBytes(StandardCharsets.UTF_8), "meeting.whiteboard.v1");
+          event(session, "SETTINGS", null)).getBytes(StandardCharsets.UTF_8), "meeting.whiteboard.v1");
     }
   }
 
   private MeetingWhiteboardResponse snapshot(Access access, Long version) {
-    MeetingRoomSetting setting = access.setting();
-    var objects = version != null && version == setting.getWhiteboardVersion() ? null
-        : objects(setting.getRoomId(), setting.getWhiteboardActivePage());
-    return new MeetingWhiteboardResponse(setting.getRoomId(), access.session().getPublicId(), presentation(access.session()),
-        setting.getWhiteboardEpoch(), setting.getWhiteboardVersion(), setting.isParticipantWhiteboardEnabled(),
+    MeetingSession session = access.session();
+    var objects = version != null && version == session.getWhiteboardVersion() ? null
+        : objects(session.getPublicId(), session.getWhiteboardActivePage());
+    return new MeetingWhiteboardResponse(session.getMeetingRoomId(), access.session().getPublicId(), presentation(access.session()),
+        session.getWhiteboardEpoch(), session.getWhiteboardVersion(),
         access.session().getPresentationSource() == MeetingPresentationSource.WHITEBOARD
-            && canDraw(access.role(), setting.isParticipantWhiteboardEnabled()), canManage(access.role()), objects,
-        setting.getWhiteboardActivePage(), setting.getWhiteboardPageCount());
+            && canManage(access.role()), canManage(access.role()), objects,
+        session.getWhiteboardActivePage(), session.getWhiteboardPageCount());
   }
 
-  private List<MeetingAnnotationObjectResponse> objects(String roomId, int pageNumber) {
-    return objectRepository.findAllByRoomIdAndPageNumber(roomId, pageNumber).stream()
+  private List<MeetingAnnotationObjectResponse> objects(String sessionId, int pageNumber) {
+    return whiteboardRepository.findAllByRuntimeSessionIdAndPageNumber(sessionId, pageNumber).stream()
         .map(object -> drawingService.decode(Surface.WHITEBOARD, object.getPayload(), MeetingAnnotationObjectResponse.class))
         .sorted(Comparator.comparingLong(MeetingAnnotationObjectResponse::order)).toList();
   }
@@ -285,28 +260,28 @@ public class MeetingWhiteboardServiceImpl implements MeetingWhiteboardService {
     return participant.publishSources().contains("screen_share") || !participant.screenShareTrackSids().isEmpty();
   }
 
-  private void changePresentation(MeetingSession session, MeetingRoomSetting setting,
+  private void changePresentation(MeetingSession session,
       MeetingPresentationSource source, String participantSid) {
     session.setPresentationSource(source);
     session.setScreenShareSid(participantSid);
     session.setPresentationVersion(session.getPresentationVersion() + 1);
-    publish(session, setting, "PRESENTATION", null);
+    publish(session, "PRESENTATION", null);
   }
 
   private PresentationResponse presentation(MeetingSession session) {
     return new PresentationResponse(session.getPresentationSource(), session.getScreenShareSid(), session.getPresentationVersion());
   }
 
-  private ChangeResponse event(MeetingSession session, MeetingRoomSetting setting, String type,
+  private ChangeResponse event(MeetingSession session, String type,
       MeetingAnnotationObjectResponse object) {
-    return new ChangeResponse(session.getPublicId(), type, presentation(session), setting.getWhiteboardEpoch(),
-        setting.getWhiteboardVersion(), setting.isParticipantWhiteboardEnabled(), object,
-        setting.getWhiteboardActivePage(), setting.getWhiteboardPageCount());
+    return new ChangeResponse(session.getPublicId(), type, presentation(session), session.getWhiteboardEpoch(),
+        session.getWhiteboardVersion(), object,
+        session.getWhiteboardActivePage(), session.getWhiteboardPageCount());
   }
 
-  private ChangeResponse publish(MeetingSession session, MeetingRoomSetting setting, String type,
+  private ChangeResponse publish(MeetingSession session, String type,
       MeetingAnnotationObjectResponse object) {
-    ChangeResponse response = event(session, setting, type, object);
+    ChangeResponse response = event(session, type, object);
     eventPublisher.publishEvent(new MeetingWhiteboardChangedEvent(session.getProviderRoomName(), response));
     return response;
   }

@@ -12,18 +12,19 @@ import org.ptit.meeting.common.base.BaseEntity;
 
 import static lombok.AccessLevel.PROTECTED;
 
+/** Persisted drawing content on a session's whiteboard page. */
 @Entity
-@Table(name = "meeting_whiteboard_objects", indexes = {
-    @Index(name = "idx_whiteboard_room_page", columnList = "room_id,page_number")
+@Table(name = "meeting_session_whiteboard_objects", indexes = {
+    @Index(name = "idx_whiteboard_session_page", columnList = "runtime_session_id,page_number")
 }, uniqueConstraints = {
-    @UniqueConstraint(name = "uk_whiteboard_room_object", columnNames = {"room_id", "object_id"})
+    @UniqueConstraint(name = "uk_whiteboard_session_object", columnNames = {"runtime_session_id", "object_id"})
 })
 @Getter
 @Setter
 @NoArgsConstructor(access = PROTECTED)
-public class MeetingWhiteboardObject extends BaseEntity {
-  @Column(name = "room_id", nullable = false, updatable = false, length = 36)
-  private String roomId;
+public class MeetingWhiteboard extends BaseEntity {
+  @Column(name = "runtime_session_id", nullable = false, updatable = false, length = 36)
+  private String runtimeSessionId;
 
   @Column(name = "object_id", nullable = false, updatable = false, length = 36)
   private String objectId;
@@ -34,8 +35,8 @@ public class MeetingWhiteboardObject extends BaseEntity {
   @Column(name = "payload", nullable = false, columnDefinition = "text")
   private String payload;
 
-  public MeetingWhiteboardObject(String roomId, String objectId, int pageNumber) {
-    this.roomId = roomId;
+  public MeetingWhiteboard(String runtimeSessionId, String objectId, int pageNumber) {
+    this.runtimeSessionId = runtimeSessionId;
     this.objectId = objectId;
     this.pageNumber = pageNumber;
   }
