@@ -2,6 +2,7 @@ package org.ptit.meeting.modules.notification.service.impl;
 
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.common.dto.response.PageResponseDTO;
 import org.ptit.meeting.config.NotificationProperties;
 import org.ptit.meeting.exception.BusinessException;
@@ -15,6 +16,8 @@ import org.ptit.meeting.modules.notification.entity.NotificationRecipient;
 import org.ptit.meeting.modules.notification.mapper.NotificationMapper;
 import org.ptit.meeting.modules.notification.repository.NotificationRecipientRepository;
 import org.ptit.meeting.modules.notification.service.NotificationInboxService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -52,12 +55,14 @@ public class NotificationInboxServiceImpl implements NotificationInboxService {
 
   @Override
   @Transactional(readOnly = true)
+  @Cacheable(cacheNames = CacheNames.UNREAD_COUNTS, key = "#userId")
   public UnreadCountResponse getUnreadCount(Long userId) {
     return new UnreadCountResponse(recipientRepository.countUnreadByUserId(userId));
   }
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.UNREAD_COUNTS, key = "#userId")
   public void markAsRead(Long userId, String recipientId) {
     NotificationRecipient recipient = recipientRepository.findByIdAndUserId(recipientId, userId)
         .orElseThrow(() -> BusinessException.notExisted(
@@ -73,6 +78,7 @@ public class NotificationInboxServiceImpl implements NotificationInboxService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.UNREAD_COUNTS, key = "#userId")
   public MarkAllReadResponse markAllAsRead(Long userId) {
     int updated = recipientRepository.markAllAsReadByUserId(userId, Instant.now());
     return new MarkAllReadResponse(updated);

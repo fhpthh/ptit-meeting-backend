@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.common.constant.StatusCode;
 import org.ptit.meeting.common.dto.response.PageResponseDTO;
 import org.ptit.meeting.exception.BusinessException;
@@ -27,6 +28,7 @@ import org.ptit.meeting.modules.auth.repository.UserRepository;
 import org.ptit.meeting.modules.auth.repository.UserRoleRepository;
 import org.ptit.meeting.modules.auth.service.LecturerAdminService;
 import org.ptit.meeting.utils.PtitAccountUtils;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -131,6 +133,7 @@ public class LecturerAdminServiceImpl implements LecturerAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public LecturerAdminResponse update(Long id, LecturerAdminUpdateRequest request) {
     User lecturer = requireLecturer(id);
     String code = clean(request.code());
@@ -169,6 +172,7 @@ public class LecturerAdminServiceImpl implements LecturerAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public LecturerAdminResponse changeStatus(Long id, UserStatus status) {
     User lecturer = requireLecturer(id);
     lecturer.setStatus(status);
@@ -179,6 +183,7 @@ public class LecturerAdminServiceImpl implements LecturerAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public void resetPassword(Long id, LecturerAdminPasswordResetRequest request) {
     User lecturer = requireLecturer(id);
     String rawPassword = clean(request != null ? request.temporaryPassword() : null);
@@ -193,6 +198,7 @@ public class LecturerAdminServiceImpl implements LecturerAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public void delete(Long id) {
     User lecturer = requireLecturer(id);
     // Soft delete / inactive account to preserve integrity with timetable

@@ -15,6 +15,7 @@ import org.ptit.meeting.modules.meeting.service.MeetingAnnotationService;
 import org.ptit.meeting.modules.meeting.service.MeetingAttendanceService;
 import org.ptit.meeting.modules.meeting.service.MeetingHandRaiseService;
 import org.ptit.meeting.modules.meeting.service.MeetingJoinService;
+import org.ptit.meeting.modules.meeting.service.MeetingPresenceService;
 import org.ptit.meeting.modules.meeting.service.MeetingWebhookService;
 import org.ptit.meeting.modules.meeting.service.MeetingWhiteboardService;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,6 +39,7 @@ public class MeetingWebhookServiceImpl implements MeetingWebhookService {
   private final MeetingRuntimeSessionRepository runtimeSessionRepository;
   private final MeetingJoinService joinService;
   private final ObjectMapper objectMapper;
+  private final MeetingPresenceService presenceService;
 
   @Override
   public void process(LiveKitWebhookPayload payload) {
@@ -68,6 +70,11 @@ public class MeetingWebhookServiceImpl implements MeetingWebhookService {
   }
 
   private ProcessingOutcome dispatch(LiveKitWebhookPayload payload) {
+    if ("room_finished".equals(payload.eventType())) {
+      runtimeSessionRepository.findByProviderRoomName(payload.roomName())
+          .ifPresent(session -> presenceService.clear(session.getPublicId()));
+      return ProcessingOutcome.processedSuccessfully();
+    }
     if (!isParticipantConnectionEvent(payload.eventType())) {
       return ProcessingOutcome.ignored("UNSUPPORTED_EVENT_TYPE");
     }
@@ -113,9 +120,17 @@ public class MeetingWebhookServiceImpl implements MeetingWebhookService {
       String providerRoomName
   ) {
     switch (eventType) {
-      case PARTICIPANT_JOINED -> attendanceService.recordJoined(connectionEvent);
+      case PARTICIPANT_JOINED -> {
+        attendanceService.recordJoined(connectionEvent);
+        presenceService.participantJoined(connectionEvent.runtimeSessionId(),
+            connectionEvent.participantIdentity(), connectionEvent.participantSid(),
+            connectionEvent.occurredAt());
+      }
       case PARTICIPANT_LEFT -> {
         attendanceService.recordLeft(connectionEvent);
+        presenceService.participantLeft(connectionEvent.runtimeSessionId(),
+            connectionEvent.participantIdentity(), connectionEvent.participantSid(),
+            connectionEvent.occurredAt());
         annotationService.clearForPresenter(connectionEvent.runtimeSessionId(), connectionEvent.participantSid());
         whiteboardService.screenShareReleased(connectionEvent.runtimeSessionId(), connectionEvent.participantSid());
         handRaiseService.removeDisconnected(
@@ -124,7 +139,12 @@ public class MeetingWebhookServiceImpl implements MeetingWebhookService {
             connectionEvent.userId()
         );
       }
-      case PARTICIPANT_CONNECTION_ABORTED -> attendanceService.recordAborted(connectionEvent);
+      case PARTICIPANT_CONNECTION_ABORTED -> {
+        attendanceService.recordAborted(connectionEvent);
+        presenceService.participantLeft(connectionEvent.runtimeSessionId(),
+            connectionEvent.participantIdentity(), connectionEvent.participantSid(),
+            connectionEvent.occurredAt());
+      }
       default -> throw new IllegalStateException("Unsupported participant event type");
     }
   }

@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.timetable.constant.TimetableErrorConstants;
 import org.ptit.meeting.modules.timetable.constant.enums.ClassSectionStatus;
@@ -23,6 +24,7 @@ import org.ptit.meeting.modules.timetable.repository.MeetingSessionRepository;
 import org.ptit.meeting.modules.timetable.repository.SemesterRepository;
 import org.ptit.meeting.modules.timetable.service.StudentTimetableService;
 import org.ptit.meeting.modules.timetable.service.ScheduleDateCalculator;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +41,7 @@ public class StudentTimetableServiceImpl
 
   @Override
   @Transactional(readOnly = true)
+  @Cacheable(cacheNames = CacheNames.STUDENT_SEMESTERS, key = "#studentId")
   public List<StudentSemesterResponse> getAvailableSemesters(
       Long studentId
   ) {

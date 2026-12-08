@@ -2,6 +2,7 @@ package org.ptit.meeting.modules.notification.service.impl;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.common.dto.response.PageResponseDTO;
 import org.ptit.meeting.config.NotificationProperties;
 import org.ptit.meeting.modules.auth.service.UserService;
@@ -21,6 +22,7 @@ import org.ptit.meeting.modules.notification.repository.NotificationRepository;
 import org.ptit.meeting.modules.notification.service.NotificationAdminService;
 import org.ptit.meeting.modules.notification.service.NotificationPublisherService;
 import org.ptit.meeting.modules.timetable.service.ClassSectionAudienceService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -113,6 +115,7 @@ public class NotificationAdminServiceImpl extends AbstractAnnouncementService
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.UNREAD_COUNTS, allEntries = true)
   public void deleteAnnouncement(String notificationId) {
     softDeleteAnnouncementWithAccessCheck(null, notificationId);
   }

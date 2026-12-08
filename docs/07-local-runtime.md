@@ -38,6 +38,7 @@ Các biến tối thiểu để khởi động với MySQL:
 DB_URL=jdbc:mysql://localhost:3306/ptit_meeting?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
 DB_USERNAME=root
 DB_PASSWORD=your-password
+DB_POOL_SIZE=30
 JPA_DDL_AUTO=update
 LIQUIBASE_ENABLED=false
 JWT_SECRET_KEY=replace-with-a-random-secret-at-least-32-bytes
@@ -50,6 +51,28 @@ CREATE DATABASE ptit_meeting
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 ```
+
+### Tối ưu truy cập dữ liệu và join
+
+- HikariCP đọc `DB_POOL_SIZE`, mặc định 30 kết nối. Có thể đặt lại 10 theo cấu hình máy/MySQL.
+- `/api/v1/auth/me`, `/api/v1/notifications/unread-count` và
+  `/api/v1/student/timetable/semesters` dùng Redis read-through cache theo user ID, TTL 30 giây.
+  Chỉ cache DTO, không cache entity, token hoặc kết quả phân quyền. Cache ghi/xóa sau commit;
+  cập nhật hồ sơ/mật khẩu, đọc/phát hành/thu hồi thông báo, thay đổi học kỳ/ghi danh/import
+  đều xóa cache liên quan. Phát thông báo xóa unread-count của người nhận trước khi phát SSE.
+  Redis lỗi thì các API này đọc DB như trước, lỗi cache không làm thất bại transaction đã commit.
+- `join` chỉ giữ transaction trong phần kiểm tra DB và tạo dữ liệu cấp quyền; không giữ kết nối
+  DB trong lúc chờ LiveKit. Transaction này vẫn cho phép ghi vì `getSetting` có thể khởi tạo hoặc
+  chuẩn hóa setting của phòng cũ; ép `readOnly=true` sẽ thay đổi nghiệp vụ hiện có.
+- Snapshot sức chứa nằm ở `meeting:presence:v1:<sessionId>`, hết hạn sau 60 giây (không gia hạn
+  khi đọc). Khi thiếu cache, một luồng trên node gọi `ensureRoom` và `listParticipants` để nạp lại,
+  loại AI worker hợp lệ khỏi sĩ số. Các lượt join tiếp theo kiểm tra số lượng/identity bằng Lua.
+  Webhook đã xác minh cập nhật nguyên tử theo identity/SID: gửi lại không đếm trùng, leave của
+  kết nối cũ không xóa kết nối mới, leave đến trước join ngăn khôi phục SID đã rời. Revision
+  ngăn snapshot ghi đè webhook đến trong lúc gọi LiveKit. `room_finished` và cleanup xóa snapshot.
+  Redis lỗi hoặc snapshot báo đầy thì kiểm tra trực tiếp LiveKit như trước, tránh từ chối nhầm
+  khi mất/chậm webhook leave. Admission, giới hạn LiveKit và đối soát
+  quyền hiện tại vẫn quyết định cuối cùng; cache không giữ chỗ khi cấp token.
 
 ## 4. Khởi động hạ tầng Meeting bằng Docker Compose
 

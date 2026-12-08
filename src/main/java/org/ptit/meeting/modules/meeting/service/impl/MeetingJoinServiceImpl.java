@@ -39,11 +39,13 @@ import org.ptit.meeting.modules.meeting.service.MeetingAnnotationService;
 import org.ptit.meeting.modules.meeting.service.MeetingAuthorizationService;
 import org.ptit.meeting.modules.meeting.service.MeetingJoinService;
 import org.ptit.meeting.modules.meeting.service.MeetingModerationService;
+import org.ptit.meeting.modules.meeting.service.MeetingPresenceService;
 import org.ptit.meeting.modules.meeting.service.MeetingRoomService;
 import org.ptit.meeting.modules.meeting.service.MeetingRuntimeSessionService;
 import org.ptit.meeting.modules.meeting.service.MeetingWhiteboardService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -68,10 +70,38 @@ public class MeetingJoinServiceImpl implements MeetingJoinService {
   private final ApplicationEventPublisher eventPublisher;
   private final MeetingRuntimeSessionService runtimeSessionService;
   private final AiWorkerAuthorizationService aiWorkerAuthorizationService;
+  private final MeetingPresenceService presenceService;
 
   @Override
-  @Transactional
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public MeetingJoinResponse join(String runtimeSessionId, Long currentUserId) {
+    // getSetting may initialize legacy settings, so retain a short writable DB transaction.
+    JoinContext context = Objects.requireNonNull(transactionTemplate.execute(
+        status -> prepareJoin(runtimeSessionId, currentUserId)));
+    LiveKitJoinGrant grant = context.grant();
+    try {
+      presenceService.requireCapacity(context.sessionId(), grant.roomName(),
+          grant.participantIdentity(), context.maxParticipants());
+    } catch (LiveKitIntegrationException exception) {
+      throw new BusinessException(StatusCode.ERROR_IN_BACKEND, MeetingErrorConstants.PROVIDER_UNAVAILABLE);
+    }
+    LiveKitTokenResult tokenResult = createJoinToken(grant);
+    return new MeetingJoinResponse(
+        context.sessionId(),
+        context.roomId(),
+        tokenResult.websocketUrl(),
+        tokenResult.participantToken(),
+        tokenResult.expiresAt(),
+        grant.participantIdentity(),
+        context.role(),
+        true,
+        grant.canPublishMicrophone(),
+        grant.canPublishCamera(),
+        context.canShareScreen()
+    );
+  }
+
+  private JoinContext prepareJoin(String runtimeSessionId, Long currentUserId) {
     MeetingSession runtimeSession = findRuntimeSession(runtimeSessionId);
     MeetingRole role = authorizationService.requireRoomAccess(
         runtimeSession.getMeetingRoomId(),
@@ -88,24 +118,13 @@ public class MeetingJoinServiceImpl implements MeetingJoinService {
     User user = userService.getUserById(currentUserId);
     userService.validateUserStatus(user);
 
-    String participantIdentity = "user-" + currentUserId;
     LiveKitJoinGrant grant = createGrant(runtimeSession, room, setting, role, user, false, null);
-    requireCapacity(runtimeSession, setting, participantIdentity);
-    LiveKitTokenResult tokenResult = createJoinToken(grant);
+    return new JoinContext(runtimeSession.getPublicId(), room.getPublicId(), role,
+        setting.getMaxParticipants(), screenShareAllowed(role, setting), grant);
+  }
 
-    return new MeetingJoinResponse(
-        runtimeSession.getPublicId(),
-        room.getPublicId(),
-        tokenResult.websocketUrl(),
-        tokenResult.participantToken(),
-        tokenResult.expiresAt(),
-        participantIdentity,
-        role,
-        true,
-        grant.canPublishMicrophone(),
-        grant.canPublishCamera(),
-        screenShareAllowed(role, setting)
-    );
+  private record JoinContext(String sessionId, String roomId, MeetingRole role, int maxParticipants,
+                             boolean canShareScreen, LiveKitJoinGrant grant) {
   }
 
   private LiveKitJoinGrant createGrant(MeetingSession session, Room room, MeetingRoomSetting setting,
@@ -244,22 +263,6 @@ public class MeetingJoinServiceImpl implements MeetingJoinService {
   private boolean screenShareAllowed(MeetingRole role, MeetingRoomSetting setting) {
     return role == MeetingRole.OWNER || role == MeetingRole.HOST
         || role != MeetingRole.VIEWER && setting.isParticipantScreenShareEnabled();
-  }
-
-  private void requireCapacity(MeetingSession session, MeetingRoomSetting setting, String identity) {
-    try {
-      liveKitGateway.ensureRoom(session.getProviderRoomName(), MeetingRoomSetting.MAX_PARTICIPANTS);
-      List<LiveKitParticipantSnapshot> participants = liveKitGateway
-          .listParticipants(session.getProviderRoomName()).stream()
-          .filter(value -> !aiWorkerAuthorizationService.isAuthorized(session.getPublicId(), value))
-          .toList();
-      if (participants.stream().noneMatch(participant -> participant.identity().equals(identity))
-          && participants.size() >= setting.getMaxParticipants()) {
-        throw BusinessException.invalidInput(MeetingErrorConstants.ROOM_FULL, setting.getMaxParticipants());
-      }
-    } catch (LiveKitIntegrationException exception) {
-      throw new BusinessException(StatusCode.ERROR_IN_BACKEND, MeetingErrorConstants.PROVIDER_UNAVAILABLE);
-    }
   }
 
   @Override

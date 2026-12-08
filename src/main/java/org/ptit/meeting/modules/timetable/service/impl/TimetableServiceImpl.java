@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.auth.entity.User;
 import org.ptit.meeting.modules.auth.service.UserService;
@@ -41,6 +42,7 @@ import org.ptit.meeting.modules.timetable.repository.SemesterRepository;
 import org.ptit.meeting.modules.timetable.repository.SubjectRepository;
 import org.ptit.meeting.modules.timetable.service.ScheduleDateCalculator;
 import org.ptit.meeting.modules.timetable.service.TimetableService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,6 +64,7 @@ public class TimetableServiceImpl implements TimetableService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, allEntries = true)
   public TimetableProcessResult processMasterTimetable(Long semesterId,
       List<MasterTimetableRowDto> rows,
       List<ImportRowError> errors) {

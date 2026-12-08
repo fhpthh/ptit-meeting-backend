@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.ptit.meeting.common.constant.CacheNames;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.PageRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -206,6 +208,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#result.id")
   public User findOrCreateByEmail(String email, String fullName, String code,
       AccountType accountType) {
     log.info("(findOrCreateByEmail) email: {}, code: {}, accountType: {}", email, code,
@@ -287,6 +290,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#result.id")
   public User syncUserProfile(User user, String fullName, String code) {
     boolean modified = false;
     if (fullName != null && !fullName.isBlank() && !fullName.equals(user.getFullName())) {
@@ -312,6 +316,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#result.id")
   public User findOrCreateStudent(String studentCode, String fullName, String department,
       String email) {
     String normalizedCode = PtitAccountUtils.normalizeToFullStudentCode(studentCode);
@@ -387,6 +392,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#result.id")
   public User findOrCreateLecturer(String code, String fullName, String email, String department) {
     String cleanCode = code != null ? code.trim() : null;
     String cleanEmail = email != null ? email.trim().toLowerCase() : null;
@@ -467,6 +473,7 @@ public class UserServiceImpl implements UserService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#result.id")
   public User changePassword(Long userId, String oldPassword, String newPassword) {
     log.info("(changePassword) userId: {}", userId);
 

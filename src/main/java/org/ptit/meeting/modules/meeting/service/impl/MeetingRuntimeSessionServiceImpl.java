@@ -29,6 +29,7 @@ import org.ptit.meeting.modules.meeting.service.MeetingAnnotationService;
 import org.ptit.meeting.modules.meeting.service.MeetingAuthorizationService;
 import org.ptit.meeting.modules.meeting.service.MeetingChatService;
 import org.ptit.meeting.modules.meeting.service.MeetingHandRaiseService;
+import org.ptit.meeting.modules.meeting.service.MeetingPresenceService;
 import org.ptit.meeting.modules.meeting.service.MeetingRuntimeSessionService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -57,6 +58,7 @@ public class MeetingRuntimeSessionServiceImpl implements MeetingRuntimeSessionSe
   private final MeetingHandRaiseService handRaiseService;
   private final PlatformTransactionManager transactionManager;
   private final AiRealtimeSessionService aiRealtimeSessionService;
+  private final MeetingPresenceService presenceService;
 
   @Override
   @Transactional
@@ -221,6 +223,7 @@ public class MeetingRuntimeSessionServiceImpl implements MeetingRuntimeSessionSe
       }
       // Stop media first; a Redis failure must not leave the call running.
       liveKitGateway.deleteRoom(session.getProviderRoomName());
+      presenceService.clear(runtimeSessionId);
       aiRealtimeSessionService.stopAfterMeetingEnded(runtimeSessionId);
       chatService.clearHistory(runtimeSessionId);
       annotationService.clearSession(runtimeSessionId);

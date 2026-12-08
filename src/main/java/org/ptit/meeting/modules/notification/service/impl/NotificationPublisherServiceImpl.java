@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.config.NotificationProperties;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.notification.constant.NotificationErrorConstants;
@@ -28,6 +29,8 @@ import org.ptit.meeting.modules.notification.repository.NotificationRepository;
 import org.ptit.meeting.modules.notification.service.NotificationDispatchService;
 import org.ptit.meeting.modules.notification.service.NotificationPublisherService;
 import org.ptit.meeting.modules.notification.service.NotificationRealtimeService;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -43,6 +46,7 @@ public class NotificationPublisherServiceImpl implements NotificationPublisherSe
   private final NotificationDispatchService dispatchService;
   private final NotificationRealtimeService realtimeService;
   private final NotificationProperties properties;
+  private final CacheManager cacheManager;
 
   @Override
   @Transactional
@@ -180,6 +184,10 @@ public class NotificationPublisherServiceImpl implements NotificationPublisherSe
   ) {
     Runnable postCommitAction = () -> {
       if (!savedRecipients.isEmpty()) {
+        Cache unreadCounts = cacheManager.getCache(CacheNames.UNREAD_COUNTS);
+        if (unreadCounts != null) {
+          savedRecipients.forEach(recipient -> unreadCounts.evictIfPresent(recipient.getUserId()));
+        }
         realtimeService.pushToUsers(notification, savedRecipients);
       }
       if (hasExternalChannels) {

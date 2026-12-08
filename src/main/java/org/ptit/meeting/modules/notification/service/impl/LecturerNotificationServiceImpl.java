@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.common.dto.response.PageResponseDTO;
 import org.ptit.meeting.config.NotificationProperties;
 import org.ptit.meeting.exception.BusinessException;
@@ -25,6 +26,7 @@ import org.ptit.meeting.modules.notification.repository.NotificationRepository;
 import org.ptit.meeting.modules.notification.service.LecturerNotificationService;
 import org.ptit.meeting.modules.notification.service.NotificationPublisherService;
 import org.ptit.meeting.modules.timetable.service.ClassSectionAudienceService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -132,6 +134,7 @@ public class LecturerNotificationServiceImpl extends AbstractAnnouncementService
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.UNREAD_COUNTS, allEntries = true)
   public void deleteOwnAnnouncement(Long lecturerUserId, String notificationId) {
     softDeleteAnnouncementWithAccessCheck(lecturerUserId, notificationId);
   }

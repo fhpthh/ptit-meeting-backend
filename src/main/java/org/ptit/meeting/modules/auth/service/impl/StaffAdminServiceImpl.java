@@ -4,6 +4,7 @@ import static org.ptit.meeting.modules.auth.constant.enums.AccountType.STAFF;
 
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.common.dto.response.PageResponseDTO;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.auth.constant.AuthErrorConstants;
@@ -21,6 +22,7 @@ import org.ptit.meeting.modules.auth.repository.StaffAdminRepository;
 import org.ptit.meeting.modules.auth.repository.UserRepository;
 import org.ptit.meeting.modules.auth.repository.UserRoleRepository;
 import org.ptit.meeting.modules.auth.service.StaffAdminService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -66,6 +68,7 @@ public class StaffAdminServiceImpl implements StaffAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public StaffAdminResponse update(Long id, StaffAdminSaveRequest request) {
     Role role = requireStaffRole();
     User user = requireStaff(id);
@@ -76,6 +79,7 @@ public class StaffAdminServiceImpl implements StaffAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public StaffAdminResponse changeStatus(Long id, UserStatus status) {
     if (status != UserStatus.ACTIVE && status != UserStatus.INACTIVE) {
       throw BusinessException.invalidInput(AuthErrorConstants.STAFF_STATUS_INVALID);
@@ -87,6 +91,7 @@ public class StaffAdminServiceImpl implements StaffAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public void delete(Long id) {
     changeStatus(id, UserStatus.INACTIVE);
   }
