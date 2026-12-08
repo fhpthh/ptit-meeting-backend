@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,6 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.config.NotificationProperties;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.notification.constant.NotificationErrorConstants;
@@ -48,6 +52,10 @@ class NotificationPublisherServiceTest {
   private NotificationDispatchService dispatchService;
   @Mock
   private NotificationRealtimeService realtimeService;
+  @Mock
+  private CacheManager cacheManager;
+  @Mock
+  private Cache unreadCounts;
 
   private NotificationProperties properties;
   private NotificationPublisherServiceImpl publisherService;
@@ -63,12 +71,14 @@ class NotificationPublisherServiceTest {
         deliveryRepository,
         dispatchService,
         realtimeService,
-        properties
+        properties,
+        cacheManager
     );
   }
 
   @Test
   void publish_whenValidRecipients_persistsInBatchesAndReturnsCount() {
+    when(cacheManager.getCache(CacheNames.UNREAD_COUNTS)).thenReturn(unreadCounts);
     when(notificationRepository.save(any(Notification.class))).thenAnswer(inv -> {
       Notification saved = inv.getArgument(0);
       saved.setId("noti-1");
@@ -100,6 +110,11 @@ class NotificationPublisherServiceTest {
     assertEquals("Exam schedule", result.notification().getTitle());
     verify(recipientRepository, times(2)).saveAll(anyList());
     verify(realtimeService).pushToUsers(any(Notification.class), anyList());
+    var order = inOrder(unreadCounts, realtimeService);
+    order.verify(unreadCounts).evictIfPresent(1L);
+    order.verify(unreadCounts).evictIfPresent(2L);
+    order.verify(unreadCounts).evictIfPresent(3L);
+    order.verify(realtimeService).pushToUsers(any(Notification.class), anyList());
     verify(deliveryRepository, never()).saveAll(anyList());
     verify(dispatchService, never()).dispatchPendingDeliveries(any());
   }

@@ -14,10 +14,10 @@ import static lombok.AccessLevel.PROTECTED;
 
 /** Persisted drawing content on a session's whiteboard page. */
 @Entity
-@Table(name = "meeting_session_whiteboard_objects", indexes = {
+@Table(name = "meeting_session_whiteboard", indexes = {
     @Index(name = "idx_whiteboard_session_page", columnList = "runtime_session_id,page_number")
 }, uniqueConstraints = {
-    @UniqueConstraint(name = "uk_whiteboard_session_object", columnNames = {"runtime_session_id", "object_id"})
+    @UniqueConstraint(name = "uk_whiteboard_session", columnNames = {"runtime_session_id", "object_id"})
 })
 @Getter
 @Setter

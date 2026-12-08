@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.common.constant.StatusCode;
 import org.ptit.meeting.common.dto.response.PageResponseDTO;
 import org.ptit.meeting.exception.BusinessException;
@@ -45,6 +46,7 @@ import org.ptit.meeting.modules.student.service.StudentAcademicProfileService;
 import org.ptit.meeting.modules.student.service.StudentStructureService;
 import org.ptit.meeting.modules.student.service.LegacyStudentStructureSyncService;
 import org.ptit.meeting.utils.PtitAccountUtils;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -105,6 +107,7 @@ public class StudentAdminServiceImpl implements StudentAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public StudentAdminResponse update(Long id, StudentAdminUpdateRequest request) {
     lockStudentRole();
     User student = lockStudent(id);
@@ -127,6 +130,7 @@ public class StudentAdminServiceImpl implements StudentAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public StudentAdminResponse changeStatus(Long id, UserStatus status) {
     User student = lockStudent(id);
     student.setStatus(status);
@@ -136,6 +140,7 @@ public class StudentAdminServiceImpl implements StudentAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, allEntries = true)
   public StudentAdminBulkStatusResponse changeStatuses(StudentAdminBulkStatusRequest request) {
     Set<Long> ids = new HashSet<>(request.ids());
     List<User> accounts = students.lockAccounts(STUDENT, ids);
@@ -156,6 +161,7 @@ public class StudentAdminServiceImpl implements StudentAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public void resetPassword(Long id, StudentAdminPasswordResetRequest request) {
     String hash = encodeTemporaryPassword(request.temporaryPassword());
     User student = lockStudent(id);
@@ -165,6 +171,7 @@ public class StudentAdminServiceImpl implements StudentAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.USER_PROFILES, key = "#id")
   public void archive(Long id) {
     lockStudent(id).setStatus(UserStatus.INACTIVE);
   }

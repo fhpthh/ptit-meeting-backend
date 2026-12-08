@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.auth.entity.User;
 import org.ptit.meeting.modules.auth.service.UserService;
@@ -30,6 +31,7 @@ import org.ptit.meeting.modules.meeting.service.MeetingRoomMemberService;
 import org.ptit.meeting.modules.timetable.constant.enums.EnrollmentStatus;
 import org.ptit.meeting.modules.timetable.entity.ClassEnrollment;
 import org.ptit.meeting.modules.timetable.repository.ClassEnrollmentRepository;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -49,6 +51,7 @@ public class MeetingRoomMemberServiceImpl implements MeetingRoomMemberService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, key = "#request.userId()")
   public MeetingRoomMemberResponse add(
       String roomId,
       MeetingRoomMemberCreateRequest request,
@@ -151,6 +154,7 @@ public class MeetingRoomMemberServiceImpl implements MeetingRoomMemberService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, key = "#memberUserId")
   public void remove(String roomId, Long memberUserId, Long currentUserId) {
     Room room = findRoom(roomId);
     authorizationService.requireRoomOwner(room.getPublicId(), currentUserId);

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.auth.entity.User;
 import org.ptit.meeting.modules.auth.service.UserService;
@@ -20,6 +21,7 @@ import org.ptit.meeting.modules.timetable.repository.ClassEnrollmentRepository;
 import org.ptit.meeting.modules.timetable.repository.ClassSchedulerRepository;
 import org.ptit.meeting.modules.timetable.repository.ClassSectionRepository;
 import org.ptit.meeting.modules.timetable.service.StudentEnrollmentService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +39,7 @@ public class StudentEnrollmentServiceImpl implements StudentEnrollmentService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, allEntries = true)
   public TimetableProcessResult processStudentEnrollments(
       Long classSectionId,
       List<StudentEnrollmentRowDto> rows,

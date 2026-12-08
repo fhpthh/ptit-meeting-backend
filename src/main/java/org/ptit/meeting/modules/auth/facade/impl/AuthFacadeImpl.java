@@ -4,6 +4,7 @@ package org.ptit.meeting.modules.auth.facade.impl;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.common.constant.StatusCode;
 import org.ptit.meeting.exception.BusinessException;
 import org.ptit.meeting.modules.auth.client.MicrosoftGraphClient;
@@ -25,6 +26,7 @@ import org.ptit.meeting.modules.auth.service.MicrosoftAuthService;
 import org.ptit.meeting.modules.auth.service.RateLimitService;
 import org.ptit.meeting.modules.auth.service.TokenService;
 import org.ptit.meeting.modules.auth.service.UserService;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -156,6 +158,7 @@ public class AuthFacadeImpl implements AuthFacade {
 
   @Override
   @Transactional(readOnly = true)
+  @Cacheable(cacheNames = CacheNames.USER_PROFILES, key = "#userId")
   public AuthResponse.UserSummary getCurrentUserProfile(Long userId) {
     log.debug("(getCurrentUserProfile) userId: {}", userId);
 

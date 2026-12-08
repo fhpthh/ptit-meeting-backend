@@ -9,7 +9,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.ptit.meeting.common.constant.CacheNames;
 import org.ptit.meeting.modules.timetable.mapper.SemesterMapper;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -43,6 +45,7 @@ public class SemesterAdminServiceImpl implements SemesterAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, allEntries = true)
   public SemesterResponse create(SemesterCreateRequest request) {
     validateDates(request.startDate(), request.endDate());
 
@@ -76,6 +79,7 @@ public class SemesterAdminServiceImpl implements SemesterAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, allEntries = true)
   public SemesterResponse update(Long id, SemesterUpdateRequest request) {
     validateDates(request.startDate(), request.endDate());
 
@@ -108,6 +112,7 @@ public class SemesterAdminServiceImpl implements SemesterAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, allEntries = true)
   public SemesterResponse activate(Long id) {
     return toResponse(activateLocked(id));
   }
@@ -131,6 +136,7 @@ public class SemesterAdminServiceImpl implements SemesterAdminService {
 
   @Override
   @Transactional
+  @CacheEvict(cacheNames = CacheNames.STUDENT_SEMESTERS, allEntries = true)
   public void delete(Long id) {
     Semester semester = getEntity(id);
 
