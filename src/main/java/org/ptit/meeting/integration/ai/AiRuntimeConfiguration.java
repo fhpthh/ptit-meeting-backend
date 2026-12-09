@@ -32,7 +32,21 @@ public class AiRuntimeConfiguration {
         .requestFactory(requestFactory)
         .defaultHeader("Authorization", "Bearer " + properties.getServiceSecret())
         .build();
-    return new HttpAiRuntimeGateway(client);
+    java.util.Map<String, AiRuntimeGateway> workers = new java.util.HashMap<>();
+    properties.getWorkers().forEach((id, url) -> {
+      if (!id.matches("[a-zA-Z0-9_-]{1,64}") || id.equals("default")) {
+        throw new IllegalStateException("Invalid or reserved AI worker ID");
+      }
+      java.net.URI uri = java.net.URI.create(url);
+      if ((!"http".equals(uri.getScheme()) && !"https".equals(uri.getScheme()))
+          || uri.getHost() == null || uri.getUserInfo() != null) {
+        throw new IllegalStateException("Invalid AI worker URL");
+      }
+      workers.put(id, new HttpAiRuntimeGateway(RestClient.builder().baseUrl(url)
+          .requestFactory(requestFactory)
+          .defaultHeader("Authorization", "Bearer " + properties.getServiceSecret()).build()));
+    });
+    return new RoutedAiRuntimeGateway(new HttpAiRuntimeGateway(client), workers);
   }
 
   @Bean

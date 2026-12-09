@@ -34,14 +34,26 @@ final class HttpAiRuntimeGateway implements AiRuntimeGateway {
         .retrieve().body(AiRuntimeView.class));
   }
 
+  @Override
+  public AiRuntimeView stopOn(String workerId, String sessionId, long enableEpoch) {
+    return execute(() -> client.post()
+        .uri("/internal/v1/realtime-sessions/{id}/stop?enableEpoch={epoch}", sessionId, enableEpoch)
+        .retrieve().body(AiRuntimeView.class));
+  }
+
   private AiRuntimeView execute(Request request) {
     try {
       AiRuntimeView response = request.call();
       if (response == null) throw new RestClientException("AI runtime returned no body");
       return response;
     } catch (RestClientResponseException exception) {
+      String body = exception.getResponseBodyAsString();
+      boolean capacity = exception.getStatusCode().value() == 409
+          && (body.contains("AI_REALTIME_CAPACITY_EXHAUSTED")
+              || body.contains("AI_BACKGROUND_CAPACITY_IN_USE")
+              || body.contains("AI_CAPACITY_UNAVAILABLE"));
       throw new AiRuntimeIntegrationException(
-          "AI runtime request failed", exception, exception.getStatusCode().value());
+          "AI runtime request failed", exception, exception.getStatusCode().value(), capacity);
     } catch (RestClientException exception) {
       throw new AiRuntimeIntegrationException("AI runtime request failed", exception);
     }

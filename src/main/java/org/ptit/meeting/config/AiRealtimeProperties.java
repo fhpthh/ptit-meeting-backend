@@ -20,4 +20,6 @@ public class AiRealtimeProperties {
   private long requestTimeoutMs = 120_000;
   private String terminologyProfile = "whisper_ai";
   private Map<String, String> terminologyProfiles = new HashMap<>();
+  // Stable worker IDs must remain configured while sessions are assigned to them.
+  private Map<String, String> workers = new HashMap<>();
 }

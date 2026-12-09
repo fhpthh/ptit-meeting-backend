@@ -26,6 +26,7 @@ public class AiFinalCaptionInternalController {
   private final AiRealtimeProperties properties;
   private final AiFinalCaptionRepository repository;
   private final ObjectMapper objectMapper;
+  private final org.ptit.meeting.modules.ai.service.AiCaptionFenceService fence;
 
   @PostMapping
   @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -33,6 +34,7 @@ public class AiFinalCaptionInternalController {
   public void ingest(@RequestHeader("Authorization") String authorization,
       @RequestBody AiFinalCaptionRequest payload) {
     authenticate(authorization);
+    fence.requireCurrent(payload);
     require(payload.schemaVersion() != null && payload.schemaVersion() == 1, "unsupported schema");
     String status = text(payload.status(), "status");
     require(status.equals("FINAL") || status.equals("CORRECTION"), "caption is not durable");

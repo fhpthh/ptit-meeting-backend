@@ -10,4 +10,16 @@ public interface AiRuntimeGateway {
   AiRuntimeView stop(String runtimeSessionId);
 
   AiRuntimeView status(String runtimeSessionId);
+
+  default AiRuntimeView startOn(String workerId, AiRuntimeStartCommand command) {
+    return start(command);
+  }
+
+  default AiRuntimeView stopOn(String workerId, String sessionId, long enableEpoch) {
+    return stop(sessionId);
+  }
+
+  default AiRuntimeView statusOn(String workerId, String sessionId) {
+    return status(sessionId);
+  }
 }

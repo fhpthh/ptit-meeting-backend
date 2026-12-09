@@ -37,9 +37,25 @@ public class AiRealtimeSessionServiceImpl implements AiRealtimeSessionService {
   private final AiRealtimeProperties properties;
   private final AiRuntimeGateway gateway;
   private final ClassSectionSubjectService classSectionSubjectService;
+  private final org.springframework.transaction.PlatformTransactionManager transactionManager;
+
+  private <T> T transaction(java.util.function.Supplier<T> action) {
+    var tx = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+    tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    return tx.execute(status -> action.get());
+  }
+
+  private AiRealtimeSession updateCurrent(String id, long epoch,
+      java.util.function.Consumer<AiRealtimeSession> update) {
+    return transaction(() -> {
+      var current = findAiSession(id);
+      if (current.getEnableEpoch() == epoch) update.accept(current);
+      return repository.saveAndFlush(current);
+    });
+  }
 
   @Override
-  @Transactional(noRollbackFor = BusinessException.class)
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
   public AiRealtimeSessionResponse start(String runtimeSessionId, Long currentUserId) {
     requireEnabled();
     MeetingSession runtime = findRuntime(runtimeSessionId);
@@ -47,124 +63,140 @@ public class AiRealtimeSessionServiceImpl implements AiRealtimeSessionService {
     if (runtime.getStatus() != SessionStatus.LIVE) {
       throw BusinessException.invalidInput(MeetingErrorConstants.RUNTIME_SESSION_NOT_ACTIVE);
     }
-
-    AiRealtimeSession session = repository.findByRuntimeSessionId(runtimeSessionId)
-        .orElseGet(() -> new AiRealtimeSession(runtimeSessionId, 1, currentUserId));
-    if (session.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
-      try {
-        AiRuntimeView runtimeView = gateway.status(runtimeSessionId);
-        if (runtimeView.ready() && "ACTIVE".equals(runtimeView.state())) {
-          return response(session);
-        }
-      } catch (AiRuntimeIntegrationException exception) {
-        if (!exception.isNotFound()) {
-          throw unavailable();
-        }
+    AiRealtimeSession session = transaction(() -> {
+      var current = repository.findForUpdate(runtimeSessionId)
+          .orElseGet(() -> new AiRealtimeSession(runtimeSessionId, 1, currentUserId));
+      if (current.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STOPPING) {
+        throw unavailable();
+      }
+      if (current.getWorkerId() == null) current.assignWorker(selectWorker());
+      if (current.getId() != null
+          && current.getStatus() != org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE
+          && current.getStatus() != org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STARTING) {
+        current.restart(current.getEnableEpoch() + 1, currentUserId);
+      }
+      return repository.saveAndFlush(current);
+    });
+    long observedEpoch = session.getEnableEpoch();
+    try {
+      AiRuntimeView existing = gateway.statusOn(session.getWorkerId(), runtimeSessionId);
+      if (existing.enableEpoch() == observedEpoch && existing.ready() && "ACTIVE".equals(existing.state())) {
+        return response(updateCurrent(runtimeSessionId, observedEpoch, current -> {
+          if (current.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STARTING
+              || current.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
+            current.activate();
+          }
+        }));
+      }
+      throw unavailable(); // Do not start over an unknown/newer worker generation.
+    } catch (AiRuntimeIntegrationException error) {
+      if (!error.isNotFound()) throw unavailable();
+      if (session.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
+        session = updateCurrent(runtimeSessionId, observedEpoch,
+            row -> row.restart(observedEpoch + 1, currentUserId));
       }
     }
-    long epoch = session.getId() == null ? 1 : session.getEnableEpoch() + 1;
-    if (session.getId() != null) session.restart(epoch, currentUserId);
-    repository.saveAndFlush(session);
-
-    LiveKitTokenResult workerToken = liveKitGateway.createJoinToken(new LiveKitJoinGrant(
-        runtime.getProviderRoomName(),
-        "ai-worker-" + runtimeSessionId,
-        "PTIT AI Caption Worker",
-        workerMetadata(runtimeSessionId, epoch),
-        true, false, false, false, true));
+    long epoch = session.getEnableEpoch();
     try {
-      gateway.start(new AiRuntimeStartCommand(
-          1,
-          runtimeSessionId,
-          epoch,
-          runtime.getProviderRoomName(),
-          runtime.getMeetingRoomId(),
-          "user-" + currentUserId,
-          currentUserId.toString(),
-          workerToken.websocketUrl(),
+      LiveKitTokenResult workerToken = liveKitGateway.createJoinToken(new LiveKitJoinGrant(
+          runtime.getProviderRoomName(), "ai-worker-" + runtimeSessionId,
+          "PTIT AI Caption Worker", workerMetadata(runtimeSessionId, epoch),
+          true, false, false, false, true));
+      gateway.startOn(session.getWorkerId(), new AiRuntimeStartCommand(
+          1, runtimeSessionId, epoch, runtime.getProviderRoomName(), runtime.getMeetingRoomId(),
+          "user-" + currentUserId, currentUserId.toString(), workerToken.websocketUrl(),
           workerToken.participantToken(),
           properties.getCallbackBaseUrl() + "/internal/v1/ai-realtime/final-captions",
-          properties.getServiceSecret(),
-          courseContext(runtime)));
-      session.activate();
-      return response(repository.saveAndFlush(session));
+          properties.getServiceSecret(), courseContext(runtime)));
+      var current = updateCurrent(runtimeSessionId, epoch, row -> {
+        if (row.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STARTING
+            || row.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
+          row.activate();
+        }
+      });
+      if (current.getEnableEpoch() != epoch
+          || current.getStatus() != org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
+        gateway.stopOn(session.getWorkerId(), runtimeSessionId, epoch);
+      }
+      return response(current);
     } catch (AiRuntimeIntegrationException exception) {
-      session.fail(exception.getMessage());
-      repository.saveAndFlush(session);
+      updateCurrent(runtimeSessionId, epoch, row -> {
+        if (row.getStatus() != org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STOPPED) {
+          row.fail("AI worker request failed");
+        }
+      });
+      if (exception.isCapacityExceeded()) {
+        throw new BusinessException(StatusCode.CONFLICT, AiErrorConstants.BUSY);
+      }
       throw unavailable();
     }
   }
 
   @Override
-  @Transactional(noRollbackFor = BusinessException.class)
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
   public AiRealtimeSessionResponse stop(String runtimeSessionId, Long currentUserId) {
     requireEnabled();
-    MeetingSession runtime = findRuntime(runtimeSessionId);
+    var runtime = findRuntime(runtimeSessionId);
     authorizationService.requireRuntimeSessionHost(runtime.getMeetingRoomId(), currentUserId);
-    AiRealtimeSession session = findAiSession(runtimeSessionId);
+    return stopOwned(runtimeSessionId);
+  }
+
+  private AiRealtimeSessionResponse stopOwned(String id) {
+    var session = transaction(() -> {
+      var current = findAiSession(id);
+      if (current.getStatus() != org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STOPPED) {
+        current.beginStop();
+      }
+      return repository.saveAndFlush(current);
+    });
     if (session.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STOPPED) {
       return response(session);
     }
     try {
-      gateway.stop(runtimeSessionId);
-      session.stop();
-      return response(repository.saveAndFlush(session));
-    } catch (AiRuntimeIntegrationException exception) {
-      if (exception.isNotFound()) {
-        session.stop();
-        return response(repository.saveAndFlush(session));
+      gateway.stopOn(session.getWorkerId(), id, session.getEnableEpoch());
+    } catch (AiRuntimeIntegrationException error) {
+      if (!error.isNotFound()) {
+        updateCurrent(id, session.getEnableEpoch(), row -> row.fail("AI worker stop failed"));
+        throw unavailable();
       }
-      session.fail(exception.getMessage());
-      repository.saveAndFlush(session);
-      throw unavailable();
     }
+    return response(updateCurrent(id, session.getEnableEpoch(), AiRealtimeSession::stop));
   }
 
   @Override
-  @Transactional(noRollbackFor = BusinessException.class)
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
   public AiRealtimeSessionResponse status(String runtimeSessionId, Long currentUserId) {
-    MeetingSession runtime = findRuntime(runtimeSessionId);
+    var runtime = findRuntime(runtimeSessionId);
     authorizationService.requireRoomAccess(runtime.getMeetingRoomId(), currentUserId);
-    AiRealtimeSession session = findAiSession(runtimeSessionId);
-    if (session.getStatus()
-        == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
+    var session = transaction(() -> findAiSession(runtimeSessionId));
+    if (session.getStatus() == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
       try {
-        AiRuntimeView view = gateway.status(runtimeSessionId);
-        if (!view.ready() || !"ACTIVE".equals(view.state())) {
-          session.fail("AI runtime is not ready");
-          repository.saveAndFlush(session);
+        var view = gateway.statusOn(session.getWorkerId(), runtimeSessionId);
+        if (view.enableEpoch() != session.getEnableEpoch() || !view.ready() || !"ACTIVE".equals(view.state())) {
+          session = updateCurrent(runtimeSessionId, session.getEnableEpoch(), row -> row.fail("AI worker not ready"));
         }
-      } catch (AiRuntimeIntegrationException exception) {
-        if (exception.isNotFound()) {
-          session.stop();
-          repository.saveAndFlush(session);
-        } else {
-          throw unavailable();
-        }
+      } catch (AiRuntimeIntegrationException error) {
+        if (!error.isNotFound()) throw unavailable();
+        session = updateCurrent(runtimeSessionId, session.getEnableEpoch(), AiRealtimeSession::stop);
       }
     }
     return response(session);
   }
 
   @Override
-  @Transactional
+  @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
   public void stopAfterMeetingEnded(String runtimeSessionId) {
-    repository.findByRuntimeSessionId(runtimeSessionId).ifPresent(session -> {
-      if (session.getStatus()
-          == org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE) {
-        try {
-          gateway.stop(runtimeSessionId);
-          session.stop();
-        } catch (AiRuntimeIntegrationException exception) {
-          if (exception.isNotFound()) {
-            session.stop();
-          } else {
-            session.fail(exception.getMessage());
-          }
-        }
-        repository.saveAndFlush(session);
-      }
-    });
+    if (repository.findByRuntimeSessionId(runtimeSessionId).isPresent()) stopOwned(runtimeSessionId);
+  }
+
+  private String selectWorker() {
+    if (properties.getWorkers().isEmpty()) return "default";
+    return properties.getWorkers().keySet().stream()
+        .sorted().min(java.util.Comparator.comparingLong(id ->
+            repository.countByWorkerIdAndStatusIn(id, java.util.List.of(
+                org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.STARTING,
+                org.ptit.meeting.modules.ai.constant.enums.AiRealtimeStatus.ACTIVE))))
+        .orElseThrow(this::unavailable);
   }
 
   private void requireEnabled() {
@@ -190,7 +222,7 @@ public class AiRealtimeSessionServiceImpl implements AiRealtimeSessionService {
   }
 
   private AiRealtimeSession findAiSession(String id) {
-    return repository.findByRuntimeSessionId(id)
+    return repository.findForUpdate(id)
         .orElseThrow(() -> BusinessException.notExisted(AiErrorConstants.NOT_FOUND));
   }
 
