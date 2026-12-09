@@ -10,6 +10,7 @@ public final class AiErrorConstants {
   public static final String RECORDING_ACCESS = "error.ai.recording.access";
   public static final String RECORDING_JOB_NOT_FOUND = "error.ai.recording.job-not-found";
   public static final String RECORDING_CONFLICT = "error.ai.recording.conflict";
+  public static final String RECORDING_DISPATCH_OBSOLETE = "error.ai.recording.dispatch-obsolete";
   public static final String RECORDING_INVALID = "error.ai.recording.invalid";
   public static final String RECORDING_WORKER_TOKEN = "error.ai.recording.worker-token";
 
