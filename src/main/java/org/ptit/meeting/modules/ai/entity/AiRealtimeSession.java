@@ -28,6 +28,16 @@ public class AiRealtimeSession extends BaseEntity {
   @Column(name = "enable_epoch", nullable = false)
   private long enableEpoch;
 
+  @Column(name = "worker_id", length = 64)
+  private String workerId;
+
+  public void assignWorker(String workerId) {
+    if (workerId == null || !workerId.matches("[a-zA-Z0-9_-]{1,64}")) {
+      throw new IllegalArgumentException("invalid realtime worker ID");
+    }
+    this.workerId = workerId;
+  }
+
   @Column(name = "requested_by_user_id", nullable = false)
   private Long requestedByUserId;
 
@@ -73,6 +83,10 @@ public class AiRealtimeSession extends BaseEntity {
   public void stop() {
     status = AiRealtimeStatus.STOPPED;
     stoppedAt = Instant.now();
+  }
+
+  public void beginStop() {
+    status = AiRealtimeStatus.STOPPING;
   }
 
   public void fail(String detail) {

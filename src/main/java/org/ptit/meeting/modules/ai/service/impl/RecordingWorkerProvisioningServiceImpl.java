@@ -59,8 +59,14 @@ public class RecordingWorkerProvisioningServiceImpl implements RecordingWorkerPr
     Instant now = Instant.now();
     if (!event.getJobId().equals(job.getId())
         || request.dispatchVersion() == null
-        || event.getDispatchVersion() != request.dispatchVersion()
-        || event.getAvailableAt().isAfter(now)
+        || event.getDispatchVersion() != request.dispatchVersion()) throw conflict();
+    // Only a validated outbox event may be retired. Never grant a cancelled job
+    // or mistake a generic conflict/authorization failure for a safe Redis ACK.
+    long currentVersion = job.getAttempt()
+        + (job.getStatus() == RecordingTranslationStatus.PROCESSING ? 0L : 1L);
+    if (job.getStatus().isTerminal() || event.getDispatchVersion() < currentVersion)
+      throw new BusinessException(StatusCode.CONFLICT, AiErrorConstants.RECORDING_DISPATCH_OBSOLETE);
+    if (event.getAvailableAt().isAfter(now)
         || (job.getRetryAt() != null && job.getRetryAt().isAfter(now))) throw conflict();
     boolean pending =
         (job.getStatus() == RecordingTranslationStatus.QUEUED

@@ -9,6 +9,10 @@ public record AiFinalCaptionRequest(
     String language,
     Long revision,
     String status,
-    String text
+    String text,
+    Long enableEpoch,
+    String roomId,
+    String speakerId,
+    String participantId
 ) {
 }
