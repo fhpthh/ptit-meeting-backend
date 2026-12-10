@@ -1,7 +1,9 @@
 package org.ptit.meeting.modules.ai.service.impl;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -80,7 +82,23 @@ public class RecordingSubtitleReviewServiceImpl implements RecordingSubtitleRevi
         r.getRevision(),
         r.getPublishedRevision(),
         r.isDeleted(),
-        r.isDeleted() ? null : parse(r.getDocumentJson()));
+        r.isDeleted() ? null : parse(r.getDocumentJson()),
+        r.isDeleted() ? List.of() : draftWarnings(r.getDraftId()));
+  }
+
+  private List<String> draftWarnings(String draftId) {
+    return drafts.findById(draftId)
+        .map(draft -> {
+          var warnings = new ArrayList<String>();
+          for (JsonNode value : parse(draft.getManifestJson()).path("warnings")) {
+            if (warnings.size() >= 32) break;
+            if (value.isTextual() && value.asText().matches("[A-Z][A-Z0-9_]{0,63}")) {
+              warnings.add(value.asText());
+            }
+          }
+          return List.copyOf(warnings);
+        })
+        .orElse(List.of());
   }
 
   @Override
