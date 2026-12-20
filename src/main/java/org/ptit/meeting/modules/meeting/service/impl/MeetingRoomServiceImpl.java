@@ -1,5 +1,9 @@
 package org.ptit.meeting.modules.meeting.service.impl;
 
+import java.time.DayOfWeek;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,19 +25,23 @@ import org.ptit.meeting.modules.meeting.constant.enums.RoomType;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomCreateRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomSettingUpdateRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomUpdateRequest;
+import org.ptit.meeting.modules.meeting.dto.response.MeetingEventAgendaResponse;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingRoomResponse;
 import org.ptit.meeting.modules.meeting.entity.Room;
 import org.ptit.meeting.modules.meeting.event.MeetingRoomAccessChangedEvent;
 import org.ptit.meeting.modules.timetable.entity.ClassEnrollment;
 import org.ptit.meeting.modules.meeting.entity.MeetingRoomSetting;
 import org.ptit.meeting.modules.meeting.mapper.MeetingRoomMapper;
+import org.ptit.meeting.modules.meeting.mapper.MeetingRuntimeSessionMapper;
 import org.ptit.meeting.modules.timetable.repository.ClassEnrollmentRepository;
 import org.ptit.meeting.modules.meeting.repository.MeetingRoomRepository;
 import org.ptit.meeting.modules.meeting.repository.MeetingRoomSettingRepository;
+import org.ptit.meeting.modules.meeting.repository.MeetingRuntimeSessionRepository;
 import org.ptit.meeting.modules.meeting.service.MeetingAuthorizationService;
 import org.ptit.meeting.modules.meeting.service.MeetingRoomService;
 import org.springframework.stereotype.Service;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -42,6 +50,9 @@ public class MeetingRoomServiceImpl implements MeetingRoomService {
 
     private static final int ROOM_NAME_MAX_LENGTH = 150;
     private static final int ROOM_DESCRIPTION_MAX_LENGTH = 500;
+    private static final int EVENT_AGENDA_PAGE_SIZE = 12;
+    private static final int WEEKLY_EVENT_PAGE_SIZE = 3;
+    private static final ZoneId SCHEDULE_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private final MeetingRoomRepository roomRepository;
     private final MeetingRoomSettingRepository settingRepository;
@@ -50,6 +61,8 @@ public class MeetingRoomServiceImpl implements MeetingRoomService {
     private final MeetingRoomMapper roomMapper;
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
+    private final MeetingRuntimeSessionRepository runtimeSessionRepository;
+    private final MeetingRuntimeSessionMapper runtimeSessionMapper;
 
     @Override
     @Transactional
@@ -124,6 +137,24 @@ public class MeetingRoomServiceImpl implements MeetingRoomService {
         requireActiveUser(currentUserId);
         return toResponses(roomRepository.findAllByRoomTypeAndStatusOrderByCreatedAtDesc(
                 RoomType.EVENT, RoomStatus.ACTIVE));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MeetingEventAgendaResponse getEventAgenda(
+            Long currentUserId, boolean history, boolean thisWeek, String keyword, int page) {
+        requireActiveUser(currentUserId);
+        boolean weeklyPreview = thisWeek && !history;
+        LocalDateTime now = LocalDateTime.now(SCHEDULE_ZONE);
+        LocalDateTime endExclusive = weeklyPreview
+                ? now.toLocalDate().with(TemporalAdjusters.next(DayOfWeek.MONDAY)).atStartOfDay()
+                : null;
+        int size = weeklyPreview ? WEEKLY_EVENT_PAGE_SIZE : EVENT_AGENDA_PAGE_SIZE;
+        String search = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
+        var agenda = runtimeSessionRepository.findEventAgenda(
+                now, endExclusive, history, search, PageRequest.of(Math.max(0, page), size));
+        return new MeetingEventAgendaResponse(
+                agenda.map(runtimeSessionMapper::toEventAgendaItem).getContent(), agenda.isLast());
     }
 
     private List<MeetingRoomResponse> toResponses(List<Room> rooms) {

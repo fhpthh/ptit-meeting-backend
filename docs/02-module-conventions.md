@@ -73,6 +73,11 @@ Phân công/vai trò/setting chỉ cập nhật LiveKit sau commit; đối soát
 không lưu thêm bản sao quyền hoặc token vào bảng mới. Giới hạn phòng hiện hành là 100 người.
 
 Sự kiện dùng lại `Room.roomType = EVENT` và các API/service meeting hiện có.
+Trang chủ và trang Sự kiện dùng chung `GET /api/v1/meeting-rooms/events/agenda`.
+Tham số `thisWeek=true` giới hạn các phiên có lịch đến hết Chủ nhật theo giờ Việt Nam
+và trả tối đa ba phiên mỗi trang, vẫn ưu tiên phiên đang diễn ra. Lịch sử dùng `history=true`.
+Theo yêu cầu của dự án cho luồng này, JPQL dùng chung nằm trực tiếp trong
+`MeetingRuntimeSessionRepository`. Truy vấn dùng `Slice` vì giao diện chỉ cần biết còn trang sau hay không.
 `MeetingAuthorizationService.requireRoomAccess` trả vai trò truy cập: phòng EVENT
 ACTIVE cho mọi tài khoản hợp lệ đã đăng nhập, dùng vai trò thành viên ENROLLED nếu có,
 còn lại là VIEWER. Không tạo enrollment cho người xem/tham gia sự kiện.
