@@ -6,6 +6,7 @@ import org.ptit.meeting.common.wrapper.BaseResponse;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomCreateRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomSettingUpdateRequest;
 import org.ptit.meeting.modules.meeting.dto.request.MeetingRoomUpdateRequest;
+import org.ptit.meeting.modules.meeting.dto.response.MeetingEventAgendaResponse;
 import org.ptit.meeting.modules.meeting.dto.response.MeetingRoomResponse;
 import org.ptit.meeting.modules.meeting.service.MeetingRoomService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,6 +41,17 @@ public class MeetingRoomController {
       @AuthenticationPrincipal(expression = "userId") Long currentUserId
   ) {
     return BaseResponse.success(roomService.getEvents(currentUserId));
+  }
+
+  @GetMapping("/events/agenda")
+  public BaseResponse<MeetingEventAgendaResponse> getEventAgenda(
+      @AuthenticationPrincipal(expression = "userId") Long currentUserId,
+      @RequestParam(defaultValue = "false") boolean history,
+      @RequestParam(defaultValue = "false") boolean thisWeek,
+      @RequestParam(defaultValue = "") String keyword,
+      @RequestParam(defaultValue = "0") int page
+  ) {
+    return BaseResponse.success(roomService.getEventAgenda(currentUserId, history, thisWeek, keyword, page));
   }
 
   @GetMapping("/{roomId}")
